@@ -15,6 +15,16 @@ from src.futures.basis import (
     CashFuturesBasisAnalyzer,
 )
 
+# The NY Fed repo-rate cache lives under data/raw/ (gitignored); without it these
+# tests would try to download it, so they skip on a fresh clone or in CI.
+requires_repo_rate_cache = pytest.mark.skipif(
+    not (
+        RepoRatesIngestor.DEFAULT_CACHE_PARQUET.exists()
+        or RepoRatesIngestor.DEFAULT_CACHE_CSV.exists()
+    ),
+    reason="needs the local repo-rate cache in data/raw/macro/",
+)
+
 
 def test_accrued_interest_exact():
     """Verify ACT/ACT ICMA semiannual accrued interest calculation."""
@@ -102,6 +112,7 @@ def test_rich_cheap_valuation_sensitivity():
     assert res_cheap.net_basis > 0  # positive net basis indicates cheap futures
 
 
+@requires_repo_rate_cache
 def test_repo_rates_ingestor():
     """Verify loading repo financing rates from local cache."""
     ingestor = RepoRatesIngestor()
@@ -120,6 +131,7 @@ def test_repo_rates_ingestor():
     assert 0.0005 <= r_2015 <= 0.0050  # Near ZLB
 
 
+@requires_repo_rate_cache
 def test_september_2019_repo_crisis_behavior():
     """
     Sanity check: During the Sept 17, 2019 repo crisis, the sudden +305 bp spike in actual repo

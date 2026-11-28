@@ -237,6 +237,7 @@ def test_stress_period_uncertainty_widening():
 
 def test_pymc_dns_model_instantiation():
     """Verify PyMC Dynamic Nelson-Siegel model constructs successfully without errors."""
+    pytest.importorskip("pymc")
     mats = np.array([1.0, 2.0, 5.0, 10.0])
     sampler = BayesianNelsonSiegelSampler(maturities=mats, lambda_param=0.7308)
     dummy_yields = np.random.uniform(2.0, 5.0, size=(20, 4))
