@@ -4,6 +4,8 @@ Tests data transformations, Doz-Giannone-Reichlin Kalman smoother,
 ragged-edge handling, recursive zero-lookahead surprises, and extended regressions.
 """
 
+import os
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -15,6 +17,8 @@ from src.macro.dfm_nowcast import (
     ExtendedMacroCurveRegression,
     DFMResult,
 )
+
+FRED_MD_CACHE = "data/raw/macro/fred_md_current.csv"
 
 
 def test_tcode_transformations_synthetic():
@@ -48,9 +52,13 @@ def test_tcode_transformations_synthetic():
     np.testing.assert_allclose(trans["V5"].iloc[2:].values, 2.0)
 
 
+@pytest.mark.skipif(
+    not os.path.exists(FRED_MD_CACHE),
+    reason="needs the local FRED-MD file in data/raw/macro/ (gitignored)",
+)
 def test_loader_real_fred_md_data():
     """Verify loading real FRED-MD dataset from local cache."""
-    loader = FREDMDLoader("data/raw/macro/fred_md_current.csv")
+    loader = FREDMDLoader(FRED_MD_CACHE)
     trans, std = loader.load_and_transform(max_missing_ratio=0.25)
 
     assert len(trans) > 700

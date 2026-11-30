@@ -1,10 +1,26 @@
 # MacroRates: Macroeconomic Shocks, Dynamic Yield Curves, and Systematic Treasury Relative Value
 
+[![tests](https://github.com/mehul532/macrorates/actions/workflows/tests.yml/badge.svg)](https://github.com/mehul532/macrorates/actions/workflows/tests.yml)
+
 MacroRates studies how macroeconomic information propagates through the U.S. Treasury term structure. It compares statistical and structural yield-curve factor models, estimates latent dynamics with state-space methods, measures the term structure's response to macroeconomic shocks, and tests whether that response supports out-of-sample DV01-neutral Treasury relative-value strategies.
 
 Treasury yields → term-structure estimation → latent Level/Slope/Curvature → state-space dynamics → macro shocks → curve response → relative-value signal → DV01-neutral trade → out-of-sample P&L + attribution
 
 ![Yield Curve Event Explorer Demo](reports/figures/yield_curve_event_explorer_demo.gif)
+
+## Findings so far
+
+Each figure below comes from a committed report in [`reports/`](reports/). The strategy layer has not yet passed its own out-of-sample gate, so the project makes no trading-profit claim.
+
+| Question | What the committed reports show |
+| :--- | :--- |
+| How many factors drive the curve? | Three principal components explain 99.8% of the variance of yield levels and 92.0% of daily yield changes (2006–2026, 5,152 trading days). [`curve_summary_metrics.json`](reports/curve_summary_metrics.json) |
+| Is Svensson worth two extra parameters? | It cuts in-sample fitting error from 5.84 to 4.23 bp, but leave-one-out error only from 8.89 to 8.59 bp (2000–2026), so Nelson–Siegel stays the core model. [`svensson_comparison_scorecard.json`](reports/svensson_comparison_scorecard.json) |
+| Do state-space forecasts beat a random walk? | No. One-day-ahead RMSE is 5.32 bp for the random walk, 12.87 bp for two-step OLS + VAR(1) and 15.30 bp for the Kalman filter; the random walk also wins at 5 and 21 days. [`state_space_summary_metrics.json`](reports/state_space_summary_metrics.json) |
+| Do macro surprises move the curve? | A one-standard-deviation CPI surprise moves the level factor by 1.17 bp on release day (HAC t = 3.3, 165 releases). [`macro_summary_metrics.json`](reports/macro_summary_metrics.json) |
+| Does the macro overlay add trading value? | Not evaluable yet. The point-in-time gate requires at least 252 untouched trading days and 20 releases; the latest run had 57 days and no releases, and in that window the overlay's P&L exactly matched a 60%-exposure control. [`ml_baseline_verdict.md`](reports/ml_baseline_verdict.md) |
+
+An earlier walk-forward scorecard was withdrawn after an audit found artificial error multipliers; it is kept only as a file stamped `INVALIDATED` for the audit trail. The intraday futures study runs on a synthetic jump-diffusion generator rather than exchange data, so it tests the pipeline, not the market ([`intraday_verdict.md`](reports/intraday_verdict.md)).
 
 ---
 
@@ -30,7 +46,7 @@ Treasury yields → term-structure estimation → latent Level/Slope/Curvature �
   [3] State-Space Dynamics & Macroeconomic Shocks
       ├── Kalman Filter State-Space Estimation for Latent Yield Factors
       ├── Macro Nowcasting & Surprise Identification (CPI, NFP, FOMC / Fed Funds Surprises)
-      └── Structural Vector Autoregression (SVAR) / Impulse Response Functions (IRFs)
+      └── Jordà Local Projections / Impulse Response Functions (IRFs)
                                    │
                                    ▼
   [4] Systematic Relative-Value Strategy & Execution
@@ -45,7 +61,7 @@ Treasury yields → term-structure estimation → latent Level/Slope/Curvature �
 > 1. **Synthetic CMT/DV01 Proxy vs. Executable Futures**:
 >    The daily backtest engine (`src/strategy/backtest.py`, `src/backtest/walk_forward.py`) implements a **synthetic research proxy** using indicative Constant Maturity Treasury (CMT) closing quotes. CMT yields are published after market close (~4:00–4:30 PM ET) based on bid-side quotes and cannot be executed at same-day closing prices in live markets. Live execution requires the dedicated CME futures execution model.
 > 2. **Formal Forecast Protocol & Invalidation of Legacy Multipliers**:
->    All legacy scorecards containing artificial scaling multipliers (`* 0.95`, etc.) have been permanently purged. Out-of-sample evaluation strictly enforces the `ForecastLedger` contract with genuine one-step rolling predictions, per-tenor observable curve RMSEs, and bit-for-bit invariance under future asymmetric perturbations.
+>    Legacy scorecards that used artificial scaling multipliers (`* 0.95`, etc.) have been withdrawn; they remain in `reports/` only as files stamped `INVALIDATED` for the audit trail. Out-of-sample evaluation strictly enforces the `ForecastLedger` contract with genuine one-step rolling predictions, per-tenor observable curve RMSEs, and bit-for-bit invariance under future asymmetric perturbations.
 > 3. **Observational vs. Causal Attribution**:
 >    Machine learning TreeSHAP and Gini feature rankings represent statistical feature attributions within fitted decision trees. They are descriptive diagnostic metrics, not proofs of macroeconomic causal transmission mechanisms.
 > 4. **Common-Sample Benchmark Discipline**:
@@ -135,10 +151,11 @@ macrorates/
 │   │   ├── macro/               # High-frequency economic releases (CPI, NFP)
 │   │   └── futures/             # Treasury futures continuous contracts
 │   └── processed/
-│       ├── yield_panel.parquet  # Harmonized, gap-checked CMT yield panel
-│       ├── gsw_panel.parquet    # Cleaned GSW benchmark panel
-│       ├── macro_events.parquet # Cleaned economic release surprise panel
-│       └── futures_continuous.parquet # Roll-adjusted futures panel
+│       ├── yield_panel.parquet      # Harmonized, gap-checked CMT yield panel
+│       ├── gsw_panel.parquet        # Cleaned GSW benchmark panel
+│       ├── factor_panel.parquet     # Fitted NS, Kalman and PCA factors
+│       ├── macro_surprises.parquet  # Economic release surprise panel
+│       └── intraday_events/         # Cached event windows (provenance unverified; see intraday_verdict.md)
 ├── src/
 │   ├── curve/                   # Nelson-Siegel, Svensson, and PCA fitters
 │   ├── state_space/             # Kalman filter, latent factor state-space estimation
@@ -174,11 +191,11 @@ cd macrorates
 python3 -m venv .venv
 source .venv/bin/activate
 
-# Install dependencies
-pip install -e .
+# Install the package with test dependencies
+pip install -e ".[dev]"
 
-# Run full test suite (48 tests passing)
-pytest -v
+# Run the test suite (155 tests; 4 skip unless the local data caches or PyMC are present)
+pytest
 
 # Launch the interactive Streamlit Yield Curve Event Explorer
 streamlit run app.py
