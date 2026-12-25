@@ -92,3 +92,17 @@ def test_app_renders_a_release_next_to_a_holiday():
     at.sidebar.selectbox[1].select("CPI").run()
     at.sidebar.selectbox[2].select("2020-11-12").run()
     assert not at.exception
+
+
+@pytest.mark.parametrize("preset", ["May 12, 2021", "June 5, 2020"])
+def test_curve_diagnosis_agrees_with_the_observed_curve(preset):
+    """On both dates the 10-year rose more than the 2-year: a bear steepening, not a flattening."""
+    yield_df, _, _ = load_app_data()
+    name = next(k for k in ICONIC_PRESETS if k.startswith(preset))
+    day = yield_df.index.get_loc(pd.Timestamp(ICONIC_PRESETS[name]["date"]))
+    move = yield_df.iloc[day] - yield_df.iloc[day - 1]
+    assert move["DGS10"] > move["DGS2"] >= 0
+
+    at = AppTest.from_file(str(APP), default_timeout=60).run()
+    at.sidebar.selectbox[0].select(name).run()
+    assert "Bear Steepening" in at.info[0].value

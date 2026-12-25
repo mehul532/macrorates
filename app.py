@@ -176,6 +176,19 @@ def closes_around_event(yield_df: pd.DataFrame, event_date: pd.Timestamp) -> Tup
     return yield_df.index[max(0, idx - 1)], yield_df.index[idx]
 
 
+def describe_curve_move(d_level: float, d_slope: float, d_curvature: float) -> str:
+    """
+    Name the curve move from Nelson-Siegel factor changes.
+
+    The slope factor loads on the short end (y(0) - y(inf) = S), so a rise in S is a flattening
+    and a fall in S a steepening.
+    """
+    if abs(d_slope) > abs(d_curvature):
+        direction = "Bear" if d_level > 0 else "Bull"
+        return f"{direction} Flattening" if d_slope > 0 else f"{direction} Steepening"
+    return "Belly Cheapening (2Y-5Y Underperforms)" if d_curvature > 0 else "Belly Richening (Wings Underperform)"
+
+
 def render_explorer():
     yield_df, factor_df, macro_df = load_app_data()
 
@@ -308,12 +321,7 @@ def render_explorer():
             st.metric("Δ Curvature (C)", f"{dC:+.1f} bp")
 
         # Interpretation badge
-        if abs(dS) > abs(dC):
-            shape_desc = "Bear Flattening (Short End Surges)" if dS < 0 else "Bull Steepening (Short End Plunges)"
-        else:
-            shape_desc = "Belly Cheapening (2Y-5Y Underperforms)" if dC > 0 else "Belly Richening (Wings Underperform)"
-            
-        st.info(f"**Term Structure Diagnosis**: **{shape_desc}**. Consistent with empirical event-study impulse response.")
+        st.info(f"**Term Structure Diagnosis**: **{describe_curve_move(dL, dS, dC)}**.")
 
         # 4. STEP 4: RELATIVE-VALUE POSITIONING & SIGN VERIFICATION
         st.markdown('<div class="step-banner">STEP 4: SYSTEMATIC RELATIVE-VALUE ALLOCATION</div>', unsafe_allow_html=True)
