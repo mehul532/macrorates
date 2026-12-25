@@ -1,6 +1,8 @@
 """Unit tests for Linear Gaussian Dynamic Nelson-Siegel state-space models."""
 
 from dataclasses import replace
+import json
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -138,3 +140,13 @@ def test_true_oos_split_ignores_kalman_parameters_fitted_on_the_test_window():
     ]
     assert scores[0]["provenance"].startswith("TRUE_OOS_SPLIT")
     assert scores[0]["forecasting"] == scores[1]["forecasting"]
+
+
+def test_committed_forecast_notes_name_the_winner():
+    """The note beside each forecast row must agree with the numbers in that row."""
+    report = json.loads(Path("reports/state_space_summary_metrics.json").read_text(encoding="utf-8"))
+    rows = [row for name, row in report["scorecard"].items() if "Forecast RMSE" in name]
+    assert len(rows) == 3
+    for row in rows:
+        rmse = {k: float(v.split()[0]) for k, v in row.items() if k != "Winner / Note"}
+        assert row["Winner / Note"].startswith(min(rmse, key=rmse.get))

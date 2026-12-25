@@ -685,6 +685,15 @@ def evaluate_ols_vs_kalman(
             "kalman_vs_rw_gain_bp": round(rmse_rw - rmse_kf, 2),
         }
 
+    def _lowest_rmse(h: int) -> str:
+        score = forecasting_scores[f"h_{h}"]
+        rmse = {
+            "Random Walk": score["random_walk_rmse_bp"],
+            "Two-Step OLS": score["ols_var_rmse_bp"],
+            "Kalman Filtered": score["kalman_filter_rmse_bp"],
+        }
+        return f"{min(rmse, key=rmse.get)} has the lowest RMSE"
+
     # 5. Build Scorecard Table
     scorecard = {
         "In-Sample Fit (Mean Cross-Sectional RMSE)": {
@@ -721,19 +730,19 @@ def evaluate_ols_vs_kalman(
             "Two-Step OLS": f"{forecasting_scores['h_1']['ols_var_rmse_bp']} bps",
             "Kalman Filtered": f"{forecasting_scores['h_1']['kalman_filter_rmse_bp']} bps",
             "Random Walk": f"{forecasting_scores['h_1']['random_walk_rmse_bp']} bps",
-            "Winner / Note": "Random Walk benchmark is near parity with 1-day forecasts",
+            "Winner / Note": _lowest_rmse(1),
         },
         "5-Day Ahead Forecast RMSE": {
             "Two-Step OLS": f"{forecasting_scores['h_5']['ols_var_rmse_bp']} bps",
             "Kalman Filtered": f"{forecasting_scores['h_5']['kalman_filter_rmse_bp']} bps",
             "Random Walk": f"{forecasting_scores['h_5']['random_walk_rmse_bp']} bps",
-            "Winner / Note": "Random Walk remains a highly competitive baseline",
+            "Winner / Note": _lowest_rmse(5),
         },
         "21-Day (1-Mo) Ahead Forecast RMSE": {
             "Two-Step OLS": f"{forecasting_scores['h_21']['ols_var_rmse_bp']} bps",
             "Kalman Filtered": f"{forecasting_scores['h_21']['kalman_filter_rmse_bp']} bps",
             "Random Walk": f"{forecasting_scores['h_21']['random_walk_rmse_bp']} bps",
-            "Winner / Note": "State-space mean reversion begins to exhibit value over longer horizons",
+            "Winner / Note": _lowest_rmse(21),
         },
     }
 

@@ -158,7 +158,7 @@ def generate_state_space_figures_and_metrics():
     logger.info("Saved Figure 3 to %s", fig3_path)
 
     # -------------------------------------------------------------
-    # FIGURE 4: Out-of-Sample Forecasting Horse Race
+    # FIGURE 4: Forecasting Horse Race (full-sample parameters)
     # -------------------------------------------------------------
     fig, ax = plt.subplots(figsize=(9, 5.5))
 
@@ -179,9 +179,9 @@ def generate_state_space_figures_and_metrics():
             h_val = rect.get_height()
             ax.annotate(f"{h_val:.1f}", (rect.get_x() + rect.get_width() / 2, h_val + 0.5), ha="center", fontsize=9, fontweight="bold")
 
-    ax.set_title("Out-of-Sample Yield Forecasting RMSE by Horizon (Basis Points)\n[Empirical Finding: Random Walk Dominates at Short Horizons]")
+    ax.set_title("Yield Forecasting RMSE by Horizon, Parameters Fitted on the Full Sample (Basis Points)\n[Empirical Finding: Random Walk Wins at Every Horizon]")
     ax.set_xlabel("Forecast Horizon")
-    ax.set_ylabel("Out-of-Sample RMSE (bps)")
+    ax.set_ylabel("Forecast RMSE (bps)")
     ax.set_xticks(x)
     ax.set_xticklabels(horizons)
     ax.set_ylim(0, max(kf_rmse) + 6)
