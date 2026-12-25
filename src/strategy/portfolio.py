@@ -39,6 +39,7 @@ def allocate_2s10s_spread(
     zt_dv01: float = DEFAULT_FUTURES_DV01["ZT"],
     zn_dv01: float = DEFAULT_FUTURES_DV01["ZN"],
     max_tolerance_pct: float = 5.0,
+    min_trade_dv01: float = 300.0,
 ) -> Dict[str, Any]:
     """
     Allocate DV01-neutral 2s10s curve position.
@@ -53,11 +54,13 @@ def allocate_2s10s_spread(
         Profits when spread narrows / flattens (S decreases):
         * If 2Y yield rises, Short ZT gains from falling 2Y bond price.
         * If 10Y yield falls, Long ZN gains from rising 10Y bond price.
-    - Signal == 0 -> Flat (0 contracts).
+    - Signal == 0 or scaled_target < min_trade_dv01 -> Flat (0 contracts): no whole number of
+      contracts is both that small and DV01-neutral.
     
     Residual portfolio DV01 tolerance strictly enforced < 5% of single leg total DV01.
     """
-    if abs(signal) < 1e-4:
+    scaled_target = target_dv01 * abs(signal)
+    if abs(signal) < 1e-4 or scaled_target < min_trade_dv01:
         return {
             "strategy": "2s10s_spread",
             "signal": signal,
@@ -71,7 +74,6 @@ def allocate_2s10s_spread(
             "residual_pct_of_leg": 0.0,
         }
         
-    scaled_target = target_dv01 * abs(signal)
     base_n_zt = max(1, int(round(scaled_target / zt_dv01)))
     
     res = construct_dv01_neutral_spread(

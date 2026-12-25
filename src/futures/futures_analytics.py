@@ -382,8 +382,10 @@ def construct_dv01_neutral_spread(
     best_n1 = target_leg1_contracts
     best_n2 = -int(round(target_leg1_contracts * exact_ratio))
     
-    # Search around target notional for minimal residual DV01
-    for n1 in range(max(1, target_leg1_contracts - 20), min(max_leg1_contracts, target_leg1_contracts + 21)):
+    # Search around target notional for minimal residual DV01, within 10% of the target (at most
+    # 20 contracts) so that a small trade is not replaced by a larger, better-rounded one
+    radius = min(20, max(1, target_leg1_contracts // 10))
+    for n1 in range(max(1, target_leg1_contracts - radius), min(max_leg1_contracts, target_leg1_contracts + radius + 1)):
         n2 = -int(round(n1 * exact_ratio))
         residual = abs(n1 * leg1_dv01 + n2 * leg2_dv01)
         if residual < best_residual:
