@@ -10,7 +10,6 @@ Usage:
 from __future__ import annotations
 
 import argparse
-import json
 import logging
 import os
 import shutil
@@ -27,6 +26,7 @@ import numpy as np
 import pandas as pd
 
 from src.backtest.walk_forward import WalkForwardConfig, WalkForwardHarness
+from src.data.metadata import write_json
 from src.model.ml_baseline import (
     FactorFeatureEngineer,
     GBMForecasterConfig,
@@ -252,14 +252,12 @@ def main(quick: bool = False, plot_shap: bool = True):
 
     # Export extended scorecard to JSON
     scorecard_path = Path("reports/extended_walk_forward_metrics_scorecard.json")
-    scorecard_path.parent.mkdir(parents=True, exist_ok=True)
     scorecard_payload = {
         "metadata": run_meta,
         "models": common_sample_table.to_dict(orient="index"),
         "common_sample_table": common_sample_table.to_dict(orient="index"),
     }
-    with open(scorecard_path, "w", encoding="utf-8") as f:
-        json.dump(scorecard_payload, f, indent=2, default=str)
+    write_json(scorecard_payload, scorecard_path)
     logger.info("Saved extended scorecard to %s.", scorecard_path)
 
     # Export verdict report

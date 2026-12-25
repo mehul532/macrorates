@@ -3,8 +3,25 @@
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
 import json
+import math
 from pathlib import Path
 from typing import Any, Dict, List, Optional
+
+
+def write_json(payload: Any, path: Path) -> None:
+    """Write JSON that every parser accepts: a missing number becomes null, not NaN."""
+
+    def clean(value: Any) -> Any:
+        if isinstance(value, dict):
+            return {key: clean(item) for key, item in value.items()}
+        if isinstance(value, (list, tuple)):
+            return [clean(item) for item in value]
+        return None if isinstance(value, float) and not math.isfinite(value) else value
+
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    text = json.dumps(clean(payload), indent=2, default=str, allow_nan=False)
+    path.write_text(text + "\n", encoding="utf-8")
 
 
 @dataclass

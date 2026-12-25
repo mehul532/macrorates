@@ -1,8 +1,21 @@
 """Tests for dataset metadata creation, validation, and JSON serialization."""
 
+import json
 from pathlib import Path
 import tempfile
-from src.data.metadata import DatasetMetadata, MissingnessReport, create_metadata_record
+
+import numpy as np
+
+from src.data.metadata import DatasetMetadata, MissingnessReport, create_metadata_record, write_json
+
+
+def test_missing_numbers_are_written_as_null(tmp_path):
+    """NaN is not JSON: GitHub, jq and every browser refuse a file that contains it."""
+    path = tmp_path / "scorecard.json"
+    write_json({"sharpe": np.nan, "folds": [np.float64(0.25), np.inf]}, path)
+
+    assert "NaN" not in path.read_text() and "Infinity" not in path.read_text()
+    assert json.loads(path.read_text()) == {"sharpe": None, "folds": [0.25, None]}
 
 
 def test_metadata_record_creation_and_roundtrip():
