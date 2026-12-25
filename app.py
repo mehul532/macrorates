@@ -189,6 +189,14 @@ def describe_curve_move(d_level: float, d_slope: float, d_curvature: float) -> s
     return "Belly Cheapening (2Y-5Y Underperforms)" if d_curvature > 0 else "Belly Richening (Wings Underperform)"
 
 
+def entry_costs(trade: Dict[str, Any]) -> Tuple[float, float]:
+    """Fees ($1.50 per contract) and half-tick slippage at each contract's own tick value, as in the backtest engine."""
+    lots = {sym: abs(trade.get(f"n_{sym.lower()}", 0)) for sym in ("ZT", "ZF", "ZN")}
+    fees = 1.50 * sum(lots.values())
+    slippage = sum(0.5 * TREASURY_FUTURES_SPECS[sym].tick_value * n for sym, n in lots.items())
+    return fees, slippage
+
+
 def render_explorer():
     yield_df, factor_df, macro_df = load_app_data()
 
@@ -355,9 +363,7 @@ def render_explorer():
         
         tab_causal, tab_retrospective = st.tabs(["Causal Forward Execution (t → t+1)", "Retrospective Shock Illustration (Diagnostic)"])
         
-        total_contracts = abs(trade.get("n_zt", 0)) + abs(trade.get("n_zf", 0)) + abs(trade.get("n_zn", 0))
-        entry_fee = total_contracts * 1.50
-        entry_slippage = total_contracts * 0.5 * 15.625
+        entry_fee, entry_slippage = entry_costs(trade)
         entry_trade_cost = entry_fee + entry_slippage
         cash_interest_day = (target_dv01 * 100.0) * (0.02 / 360.0)
 

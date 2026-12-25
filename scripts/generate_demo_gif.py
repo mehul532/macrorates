@@ -26,7 +26,7 @@ import numpy as np
 import pandas as pd
 from PIL import Image
 
-from app import load_app_data, closes_around_event, fit_smooth_curve, ICONIC_PRESETS, MATURITIES, TENOR_COLS
+from app import load_app_data, closes_around_event, entry_costs, fit_smooth_curve, ICONIC_PRESETS, MATURITIES, TENOR_COLS
 from src.strategy.portfolio import allocate_2s10s_spread, allocate_2s5s10s_butterfly, DEFAULT_FUTURES_DV01
 
 
@@ -91,9 +91,7 @@ def render_event_figure(
     zf_pnl = -DEFAULT_FUTURES_DV01["ZF"] * dy_bp[6]
     zn_pnl = -DEFAULT_FUTURES_DV01["ZN"] * dy_bp[8]
     gross_pnl = trade.get("n_zt", 0) * zt_pnl + trade.get("n_zf", 0) * zf_pnl + trade.get("n_zn", 0) * zn_pnl
-    tot_contracts = abs(trade.get("n_zt", 0)) + abs(trade.get("n_zf", 0)) + abs(trade.get("n_zn", 0))
-    slippage = tot_contracts * 0.5 * 15.625
-    fees = tot_contracts * 1.50
+    fees, slippage = entry_costs(trade)
     interest = (target_dv01 * 100.0) * (0.02 / 252.0)
     net_pnl = gross_pnl - slippage - fees + interest
 
@@ -109,7 +107,7 @@ def render_event_figure(
     unit_str = "%" if ind in ("CPI", "CORE_CPI", "FOMC", "UNEMP") else "k"
     cons_str = f"{consensus:.1f}{unit_str}" if pd.notna(consensus) else "N/A"
     surp_str = f"{surprise:+.2f}σ"
-    nature = "HAWKING SHOCK" if surprise > 0 else "DOVISH SHOCK"
+    nature = "HAWKISH SHOCK" if surprise > 0 else "DOVISH SHOCK"
 
     hdr_text = (
         f"MACRORATES: YIELD CURVE EVENT EXPLORER\n"

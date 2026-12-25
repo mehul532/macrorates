@@ -106,3 +106,16 @@ def test_curve_diagnosis_agrees_with_the_observed_curve(preset):
     at = AppTest.from_file(str(APP), default_timeout=60).run()
     at.sidebar.selectbox[0].select(name).run()
     assert "Bear Steepening" in at.info[0].value
+
+
+def test_app_entry_costs_match_the_backtest_engine():
+    """ZT and ZF tick at $7.8125 and ZN at $15.625; the app must charge what the engine charges."""
+    from app import entry_costs
+    from src.strategy.backtest import SyntheticDV01Backtest
+
+    trade = allocate_2s5s10s_butterfly(signal=1.0, target_dv01=10_000.0)
+    day = pd.date_range("2024-01-02", periods=2, freq="B")
+    lots = pd.DataFrame({k: trade[k] for k in ("n_zt", "n_zf", "n_zn")}, index=day)
+    flat = pd.DataFrame({"DGS2": 4.0, "DGS5": 4.0, "DGS10": 4.0}, index=day)
+    engine = SyntheticDV01Backtest().run_strategy("entry", lots, flat)
+    assert sum(entry_costs(trade)) == pytest.approx(engine.trade_ledger.total_trade_costs())
