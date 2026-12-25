@@ -267,6 +267,22 @@ class CostOfCarryModel:
         ai = 100.0 * (coupon / 2.0) * (days_accrued / days_in_period)
         return float(round(ai, 6))
 
+    @staticmethod
+    def coupons_between(
+        settlement_date: Union[str, pd.Timestamp],
+        delivery_date: Union[str, pd.Timestamp],
+        maturity_date: Union[str, pd.Timestamp],
+        coupon: float,
+    ) -> float:
+        """Coupon cash per 100 par paid after settlement and up to the delivery date."""
+        settle, deliv, mat = (pd.to_datetime(d) for d in (settlement_date, delivery_date, maturity_date))
+        payments, periods, pay_date = 0, 0, mat
+        while pay_date > settle:
+            payments += pay_date <= deliv
+            periods += 1
+            pay_date = mat - pd.DateOffset(months=6 * periods)
+        return 100.0 * (coupon / 2.0) * payments
+
     @classmethod
     def evaluate_basis(
         cls,
@@ -279,7 +295,7 @@ class CostOfCarryModel:
         repo_rate: float,
         market_futures_price: Optional[float] = None,
         contract_symbol: str = "ZN",
-        interim_coupons: float = 0.0,
+        interim_coupons: Optional[float] = None,
     ) -> BasisResult:
         """
         Evaluate full cost-of-carry theoretical price, Implied Repo Rate (IRR),
@@ -296,6 +312,7 @@ class CostOfCarryModel:
             market_futures_price: Observed market futures price (defaults to theoretical if None)
             contract_symbol: CME contract ticker (ZN, ZF, ZT, TN, UB)
             interim_coupons: Coupon cash received between settlement and delivery
+                (worked out from the maturity date when None)
 
         Returns:
             BasisResult with all metrics.
@@ -309,6 +326,8 @@ class CostOfCarryModel:
         # 1. Accrued interest & dirty prices
         ai_settle = cls.calculate_accrued_interest(settle_dt, maturity_date, coupon)
         ai_deliv = cls.calculate_accrued_interest(deliv_dt, maturity_date, coupon)
+        if interim_coupons is None:
+            interim_coupons = cls.coupons_between(settle_dt, deliv_dt, maturity_date, coupon)
 
         dirty_price = clean_price + ai_settle
 

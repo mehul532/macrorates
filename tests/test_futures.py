@@ -90,28 +90,49 @@ def test_conversion_factor_calculation():
 
 
 def test_cheapest_to_deliver_identification():
-    """Verify CTD bond selection minimizes gross/net basis."""
-    deliv_date = "2024-06-01"
-    futures_price = 108.50
-
-    # Basket of deliverable 10Y notes
-    b1 = DeliverableBond("91282CDU1", 0.03875, "2033-08-15", 96.25, 0.0435)
-    b2 = DeliverableBond("91282CDP2", 0.04125, "2032-11-15", 98.10, 0.0438)
-    b3 = DeliverableBond("91282CDH0", 0.04500, "2034-05-15", 101.40, 0.0432)
-
-    basket = [b1, b2, b3]
+    """The CTD is the bond with the highest implied repo rate, listed first."""
+    basket = [
+        DeliverableBond("91282CDU1", 0.03875, "2033-08-15", 96.25, 0.0435),
+        DeliverableBond("91282CDP2", 0.04125, "2032-11-15", 98.10, 0.0438),
+        DeliverableBond("91282CDH0", 0.04500, "2034-05-15", 101.40, 0.0432),
+    ]
     ctd_bond, ctd_cf, summary_df = identify_cheapest_to_deliver(
-        futures_price=futures_price,
+        futures_price=108.50,
         deliverable_bonds=basket,
-        delivery_date=deliv_date,
+        delivery_date="2024-06-01",
         contract_symbol="ZN",
     )
 
     assert len(summary_df) == 3
     assert ctd_bond.cusip == summary_df.iloc[0]["cusip"]
-    # Check that basis of CTD is lower than or equal to all others
-    assert summary_df.iloc[0]["gross_basis"] <= summary_df.iloc[1]["gross_basis"]
-    assert summary_df.iloc[0]["gross_basis"] <= summary_df.iloc[2]["gross_basis"]
+    assert ctd_cf == summary_df.iloc[0]["conversion_factor"]
+    assert summary_df["implied_repo_rate_pct"].is_monotonic_decreasing
+
+
+def test_cheapest_to_deliver_is_not_always_the_lowest_gross_basis():
+    """A high coupon earned before delivery can outweigh a larger gross basis."""
+    settle, deliv, futures_price = "2024-03-01", "2024-06-28", 100.0
+    low = DeliverableBond("LOW", 0.01, "2031-05-15", 0.0, 0.0)
+    high = DeliverableBond("HIGH", 0.08, "2031-05-15", 0.0, 0.0)
+    for bond, gross_basis in ((low, 0.50), (high, 1.00)):
+        cf = calculate_conversion_factor(bond.coupon, bond.maturity_date, deliv, "ZN")
+        bond.clean_price = futures_price * cf + gross_basis
+
+    ctd_bond, _, table = identify_cheapest_to_deliver(
+        futures_price, [low, high], deliv, "ZN", repo_rate=0.05, current_date=settle
+    )
+    by_cusip = table.set_index("cusip")
+    assert by_cusip.loc["LOW", "gross_basis"] < by_cusip.loc["HIGH", "gross_basis"]
+    assert ctd_bond.cusip == "HIGH"
+
+    # Both bonds pay a coupon on 15 May: 107 of 182 days accrued at settlement (from
+    # 15 November), 44 of 184 days at delivery (from 15 May), 119 days of financing.
+    for bond in (low, high):
+        half = 100 * bond.coupon / 2
+        paid = bond.clean_price + half * 107 / 182
+        received = by_cusip.loc[bond.cusip, "converted_futures"] + half + half * 44 / 184
+        by_hand = 100 * (received / paid - 1) * 360 / 119
+        assert by_cusip.loc[bond.cusip, "implied_repo_rate_pct"] == pytest.approx(by_hand, abs=2e-3)
 
 
 def test_contract_dv01_and_duration():

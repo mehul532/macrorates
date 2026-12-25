@@ -24,6 +24,8 @@ from typing import Any, Dict, List, Optional, Tuple, Union
 import numpy as np
 import pandas as pd
 
+from src.futures.basis import CostOfCarryModel
+
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
@@ -210,15 +212,16 @@ def identify_cheapest_to_deliver(
     """
     Identify the Cheapest-to-Deliver (CTD) bond among an eligible basket.
     
-    Computes conversion factors, gross basis, and net basis for each bond.
-    The CTD is the bond minimizing gross basis (or net basis).
+    The CTD is the bond with the highest implied repo rate: the annualized return from
+    buying it, financing it to delivery and handing it into the futures contract. Gross
+    basis alone does not settle it, because bonds earn different coupons on the way.
     
     Returns:
-        Tuple of (CTD DeliverableBond, CTD conversion factor, Summary DataFrame).
+        Tuple of (CTD DeliverableBond, CTD conversion factor, Summary DataFrame
+        sorted from the highest implied repo rate to the lowest).
     """
     deliv_dt = pd.to_datetime(delivery_date)
     curr_dt = pd.to_datetime(current_date) if current_date else deliv_dt - pd.Timedelta(days=30)
-    days_to_delivery = max(1, (deliv_dt - curr_dt).days)
     
     rows = []
     for bond in deliverable_bonds:
@@ -228,20 +231,17 @@ def identify_cheapest_to_deliver(
             delivery_date=deliv_dt,
             contract_symbol=contract_symbol,
         )
-        
-        # Converted futures price
-        converted_f = futures_price * cf
-        gross_basis = bond.clean_price - converted_f
-        
-        # Financing carry cost: Repo financing cost minus coupon income earned
-        # Carry = (P * repo_rate - coupon * 100) * (days / 360)
-        carry = (bond.clean_price * repo_rate - bond.coupon * 100.0) * (days_to_delivery / 360.0)
-        net_basis = gross_basis + carry
-        
-        # Implied Repo Rate (IRR) in percent
-        # IRR = (F * CF - P) / P * (360 / days)
-        irr = ((converted_f - bond.clean_price) / bond.clean_price) * (360.0 / days_to_delivery) * 100.0
-        
+        basis = CostOfCarryModel.evaluate_basis(
+            clean_price=bond.clean_price,
+            coupon=bond.coupon,
+            maturity_date=bond.maturity_date,
+            settlement_date=curr_dt,
+            delivery_date=deliv_dt,
+            conversion_factor=cf,
+            repo_rate=repo_rate,
+            market_futures_price=futures_price,
+            contract_symbol=contract_symbol,
+        )
         rows.append({
             "cusip": bond.cusip,
             "coupon": bond.coupon,
@@ -249,15 +249,15 @@ def identify_cheapest_to_deliver(
             "clean_price": bond.clean_price,
             "yield": bond.yield_to_maturity,
             "conversion_factor": cf,
-            "converted_futures": round(converted_f, 4),
-            "gross_basis": round(gross_basis, 4),
-            "net_basis": round(net_basis, 4),
-            "implied_repo_rate_pct": round(irr, 3),
+            "converted_futures": round(futures_price * cf, 4),
+            "gross_basis": round(basis.gross_basis, 4),
+            "net_basis": round(basis.net_basis, 4),
+            "implied_repo_rate_pct": round(basis.implied_repo_rate_pct, 3),
             "bond_obj": bond,
         })
         
     df = pd.DataFrame(rows)
-    df = df.sort_values("gross_basis").reset_index(drop=True)
+    df = df.sort_values("implied_repo_rate_pct", ascending=False).reset_index(drop=True)
     
     ctd_record = df.iloc[0]
     ctd_bond = ctd_record["bond_obj"]

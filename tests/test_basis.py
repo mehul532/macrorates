@@ -181,3 +181,16 @@ def test_repo_rate_download_verifies_the_server_certificate(monkeypatch):
         RepoRatesIngestor().fetch_nyfed_rates()
     assert contexts
     assert all(c is None or (c.verify_mode == ssl.CERT_REQUIRED and c.check_hostname) for c in contexts)
+
+
+def test_coupon_paid_before_delivery_is_counted():
+    """Leaving out a coupon would overstate the fair futures price by about half the coupon."""
+    dates = dict(settlement_date="2024-04-15", delivery_date="2024-06-20", maturity_date="2034-05-15")
+    assert CostOfCarryModel.coupons_between(coupon=0.04, **dates) == pytest.approx(2.0)
+    assert CostOfCarryModel.coupons_between(coupon=0.04, **{**dates, "delivery_date": "2024-05-14"}) == 0.0
+
+    terms = dict(clean_price=98.5, coupon=0.04, conversion_factor=0.825, repo_rate=0.053, **dates)
+    counted = CostOfCarryModel.evaluate_basis(**terms)
+    left_out = CostOfCarryModel.evaluate_basis(interim_coupons=0.0, **terms)
+    assert counted.coupon_income == pytest.approx(2.0)
+    assert left_out.theoretical_futures_price - counted.theoretical_futures_price == pytest.approx(2.0 / 0.825)
