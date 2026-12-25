@@ -26,7 +26,7 @@ import numpy as np
 import pandas as pd
 from PIL import Image
 
-from app import load_app_data, fit_smooth_curve, ICONIC_PRESETS, MATURITIES, TENOR_COLS
+from app import load_app_data, closes_around_event, fit_smooth_curve, ICONIC_PRESETS, MATURITIES, TENOR_COLS
 from src.strategy.portfolio import allocate_2s10s_spread, allocate_2s5s10s_butterfly, DEFAULT_FUTURES_DV01
 
 
@@ -54,13 +54,7 @@ def render_event_figure(
         actual, consensus, surprise = 0.0, 0.0, 0.0
 
     # 2. Yield Curve
-    dt_curr = dt
-    if dt_curr not in yield_df.index:
-        prevs = yield_df.index[yield_df.index <= dt_curr]
-        dt_curr = prevs[-1] if len(prevs) > 0 else yield_df.index[0]
-    curr_idx = yield_df.index.get_loc(dt_curr)
-    prev_idx = max(0, curr_idx - 1)
-    dt_prev = yield_df.index[prev_idx]
+    dt_prev, dt_curr = closes_around_event(yield_df, dt)
 
     y_prev = yield_df.loc[dt_prev, TENOR_COLS].values
     y_curr = yield_df.loc[dt_curr, TENOR_COLS].values

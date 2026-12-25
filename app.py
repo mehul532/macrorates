@@ -112,6 +112,8 @@ def load_app_data():
     if "date" in yield_df.columns:
         yield_df["date"] = pd.to_datetime(yield_df["date"])
         yield_df = yield_df.sort_values("date").set_index("date")
+    # The panel keeps market holidays as empty rows; the app needs the previous *quoted* day
+    yield_df = yield_df.dropna(how="all")
 
     factor_df = pd.read_parquet(data_dir / "factor_panel.parquet")
     if "date" in factor_df.columns:
@@ -166,6 +168,12 @@ def fit_smooth_curve(yields: np.ndarray, maturities: np.ndarray, dense_taus: np.
     fit = ns.fit_cross_section(yields, maturities)
     loadings = nelson_siegel_loadings(dense_taus, 0.7308)
     return fit.level + fit.slope * loadings[:, 1] + fit.curvature * loadings[:, 2]
+
+
+def closes_around_event(yield_df: pd.DataFrame, event_date: pd.Timestamp) -> Tuple[pd.Timestamp, pd.Timestamp]:
+    """Last close before the release and first close after it (the next open day for weekend and holiday releases)."""
+    idx = min(yield_df.index.searchsorted(event_date), len(yield_df) - 1)
+    return yield_df.index[max(0, idx - 1)], yield_df.index[idx]
 
 
 def render_explorer():
@@ -234,14 +242,8 @@ def render_explorer():
     col_left, col_right = st.columns([1.35, 1.0])
 
     # Date alignment for yields
-    dt_curr = selected_date
-    if dt_curr not in yield_df.index:
-        prev_dates = yield_df.index[yield_df.index <= dt_curr]
-        dt_curr = prev_dates[-1] if len(prev_dates) > 0 else yield_df.index[0]
-        
+    dt_prev, dt_curr = closes_around_event(yield_df, selected_date)
     curr_idx = yield_df.index.get_loc(dt_curr)
-    prev_idx = max(0, curr_idx - 1)
-    dt_prev = yield_df.index[prev_idx]
 
     y_prev = yield_df.loc[dt_prev, TENOR_COLS].values
     y_curr = yield_df.loc[dt_curr, TENOR_COLS].values
