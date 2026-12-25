@@ -1223,7 +1223,17 @@ class WalkForwardHarness:
             if hasattr(self, "X_ml") and not self.X_ml.empty:
                 from src.model.ml_baseline import FactorFeatureEngineer, GradientBoostedFactorForecaster, GBMForecasterConfig
                 train_cutoff = train_dates[-1]
-                X_tr, y_tr = FactorFeatureEngineer.get_training_slice(self.X_ml, self.y_ml, training_cutoff=train_cutoff)
+                # factor_df carries Kalman factors whose parameters were fitted on the whole sample:
+                # refit them on data up to this fold's cutoff before building features and labels.
+                fold_factors = FactorFeatureEngineer.build_causal_fold_factors(
+                    yield_train=self.yield_df.loc[:train_cutoff, tenor_cols],
+                    yield_test=y_test,
+                    maturities_dict=mat_dict,
+                )
+                X_fold, y_fold, _ = FactorFeatureEngineer.build_feature_panel(
+                    factor_df=fold_factors, yield_df=self.yield_df, macro_df=self.macro_df
+                )
+                X_tr, y_tr = FactorFeatureEngineer.get_training_slice(X_fold, y_fold, training_cutoff=train_cutoff)
 
                 if len(X_tr) >= 100:
                     backend = getattr(self.config, "gbm_backend", "sklearn")
@@ -1236,8 +1246,8 @@ class WalkForwardHarness:
                         sig_gbm_series = pd.Series(0.0, index=orig_dates)
 
                         for k, (orig_dt, tgt_dt) in enumerate(origin_target_pairs):
-                            if orig_dt in self.X_ml.index:
-                                x_row = self.X_ml.loc[[orig_dt]]
+                            if orig_dt in X_fold.index:
+                                x_row = X_fold.loc[[orig_dt]]
                                 curr_f = x_row[["level_t0", "slope_t0", "curvature_t0"]]
                                 f_hat = gbm.forecast_factors(x_row, curr_f)
                                 c_hat = gbm.reconstruct_yield_curve(f_hat, maturities=maturities).values[0]

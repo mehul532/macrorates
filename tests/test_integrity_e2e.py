@@ -31,6 +31,8 @@ from src.model.ml_baseline import (
     GBMForecasterConfig,
     GradientBoostedFactorForecaster,
 )
+from src.curve.canonical import CANONICAL_TENORS
+from src.state_space.state_space import estimate_and_filter_state_space
 from src.strategy.portfolio import compute_continuous_positions
 from src.backtest.backtest import RelativeValueBacktestEngine
 
@@ -109,6 +111,46 @@ def test_pipeline_refit_invariance_under_future_asymmetric_tenor_perturbation(hi
             sig1.values, sig2.values,
             err_msg=f"Model {m} fold 0 trading signal leaked future asymmetric tenor shock!"
         )
+
+
+def test_gbm_forecasts_ignore_factors_refitted_on_future_data(historical_data):
+    """
+    The factor panel holds Kalman factors whose parameters were fitted on the whole sample, so rebuilding
+    it after a future shock changes its past values. Forecasts of an earlier fold must not follow.
+    """
+    yield_df, _, macro_df = historical_data
+    window = yield_df[(yield_df["date"] >= "2009-01-01") & (yield_df["date"] <= "2014-12-31")].dropna()
+    shocked = window.copy()
+    shocked.loc[shocked["date"] > "2013-01-01", list(CANONICAL_TENORS)] += 3.0
+
+    def gbm_forecasts(panel):
+        states = estimate_and_filter_state_space(panel, CANONICAL_TENORS, use_mle_optimization=False).filtered_states
+        factors = states.rename(columns={c: f"kf_{c}" for c in ("level", "slope", "curvature")})
+        harness = WalkForwardHarness(
+            panel[panel["date"] <= "2012-06-30"],
+            factors[factors["date"] <= "2012-06-30"],
+            macro_df,
+            config=WalkForwardConfig(train_window_days=756, refit_frequency_days=42),
+        )
+        ledger = harness.run_walk_forward_evaluation(strategy_type="2s10s", max_folds=1)["forecast_ledger"]
+        return np.array([r.forecast for r in ledger.get_records() if r.model_id == "GBM"])
+
+    base = gbm_forecasts(window)
+    assert len(base) == 42 * len(CANONICAL_TENORS) and np.isfinite(base).all()
+    np.testing.assert_array_equal(base, gbm_forecasts(shocked), err_msg="GBM leaked future yields through the factor panel")
+
+
+def test_fold_factors_do_not_backfill_missing_test_quotes(historical_data):
+    """A quote missing on the first test day must not be filled from the next day."""
+    yield_df, _, _ = historical_data
+    y = yield_df.dropna().set_index("date").iloc[-300:]
+    y_train, y_test = y.iloc[:280], y.iloc[280:].copy()
+    y_test.iloc[0, y_test.columns.get_loc("DGS10")] = np.nan
+    y_later = y_test.copy()
+    y_later.iloc[1:] += 1.0
+    f1 = FactorFeatureEngineer.build_causal_fold_factors(y_train, y_test)
+    f2 = FactorFeatureEngineer.build_causal_fold_factors(y_train, y_later)
+    pd.testing.assert_series_equal(f1.loc[y_test.index[0]], f2.loc[y_test.index[0]])
 
 
 def test_boundary_label_leakage_invariance(historical_data):

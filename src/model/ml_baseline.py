@@ -167,7 +167,7 @@ class FactorFeatureEngineer:
                 state_cov=dns_res.state_cov,
                 obs_cov=dns_res.obs_cov,
             )
-            y_te_vals = yield_test[cols].ffill().bfill().values
+            y_te_vals = yield_test[cols].values  # the filter skips missing tenors; back-filling would look ahead
             _, _, beta_filt_test, _ = kf_smoother.sequential_predict_and_update(
                 y_te_vals,
                 initial_state=b_train_end,
