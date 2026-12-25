@@ -27,15 +27,24 @@ logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
 
+def _trading_returns(backtest_result: BacktestResult) -> pd.Series:
+    """Daily trading P&L after costs over starting capital, without interest on the collateral."""
+    pnl_df = backtest_result.pnl_components
+    capital = backtest_result.equity_series.iloc[0] - pnl_df["net_pnl"].iloc[0]
+    return pnl_df["net_trading_pnl"] / capital
+
+
 def compute_episode_performance(
     backtest_result: BacktestResult,
     config_path: Optional[Path] = None,
 ) -> pd.DataFrame:
     """
     Decompose strategy performance across named economic episodes from config/episodes.yaml.
+
+    Like the headline metrics, returns leave out the interest earned on collateral.
     """
     config = load_episodes_config(config_path)
-    returns = backtest_result.daily_returns
+    returns = _trading_returns(backtest_result)
     pnl_df = backtest_result.pnl_components
     
     records = []
@@ -67,7 +76,7 @@ def compute_episode_performance(
             "Start": ep["start_date"],
             "End": ep["end_date"],
             "Days": n_days,
-            "Total PnL ($)": round(float(sub_pnl["net_pnl"].sum()), 2),
+            "Trading PnL ($)": round(float(sub_pnl["net_trading_pnl"].sum()), 2),
             "Ann. Return (%)": round(mean_ret * 100.0, 2),
             "Ann. Vol (%)": round(ann_vol * 100.0, 2),
             "Sharpe Ratio": round(sharpe, 3),
@@ -104,7 +113,7 @@ def compute_episode_performance(
             "Start": cal["start_date"],
             "End": cal["end_date"],
             "Days": n_days,
-            "Total PnL ($)": round(float(sub_pnl["net_pnl"].sum()), 2),
+            "Trading PnL ($)": round(float(sub_pnl["net_trading_pnl"].sum()), 2),
             "Ann. Return (%)": round(mean_ret * 100.0, 2),
             "Ann. Vol (%)": round(ann_vol * 100.0, 2),
             "Sharpe Ratio": round(sharpe, 3),
@@ -129,11 +138,14 @@ def compute_regime_robustness_table(
     - Realized Volatility (Low vs High)
     - Curve Slope (Inverted vs Normal)
     - Fed Policy Stance (Ex-Ante Hiking, Easing, ZLB, Pause/Hold)
+
+    Like the headline metrics, returns leave out the interest earned on collateral.
     """
     regimes = tag_fed_regimes(yield_df, config_path=config_path)
-    common_idx = backtest_result.daily_returns.index.intersection(regimes.index)
+    trading_returns = _trading_returns(backtest_result)
+    common_idx = trading_returns.index.intersection(regimes.index)
     
-    rets = backtest_result.daily_returns.loc[common_idx]
+    rets = trading_returns.loc[common_idx]
     reg_df = regimes.loc[common_idx]
     
     categories = [

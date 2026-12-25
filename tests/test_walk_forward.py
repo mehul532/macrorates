@@ -184,3 +184,21 @@ def test_episode_and_regime_tables():
     assert isinstance(robust_table, pd.DataFrame)
     assert "Rate Level Threshold" in robust_table.index.get_level_values(0)
     assert "Fed Policy Stance (Ex-Ante)" in robust_table.index.get_level_values(0)
+
+
+def test_episode_sharpe_leaves_out_interest_on_collateral(tmp_path):
+    """An episode that spans the whole run has the run's own Sharpe ratio."""
+    yield_df = pd.read_parquet("data/processed/yield_panel.parquet").iloc[-500:]
+    dates = pd.to_datetime(yield_df["date"])
+    pos_df = compute_continuous_positions(pd.Series(1.0, index=dates), strategy_type="2s10s", target_dv01=10_000.0)
+    res = RelativeValueBacktestEngine(initial_capital=10_000_000.0).run_strategy("Test_Ep", pos_df, yield_df)
+    assert res.metrics["total_interest_earned_usd"] > 0
+
+    config = tmp_path / "episodes.yaml"
+    config.write_text(
+        "episodes:\n  all:\n    name: Everything\n"
+        f"    start_date: '{dates.min().date()}'\n    end_date: '{dates.max().date()}'\n"
+    )
+    episode = compute_episode_performance(res, config_path=config).iloc[0]
+    assert episode["Sharpe Ratio"] == pytest.approx(res.metrics["sharpe_ratio"], abs=2e-3)
+    assert episode["Trading PnL ($)"] == pytest.approx(res.metrics["total_net_trading_pnl_usd"])
