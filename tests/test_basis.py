@@ -8,7 +8,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from src.futures.basis import (
+from macrorates.futures.basis import (
     BasisResult,
     RepoRatesIngestor,
     CostOfCarryModel,

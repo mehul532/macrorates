@@ -7,22 +7,22 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from src.backtest.regimes import (
+from macrorates.backtest.regimes import (
     load_episodes_config,
     tag_fed_regimes,
     slice_metrics_by_regime,
 )
-from src.backtest.walk_forward import (
+from macrorates.backtest.walk_forward import (
     WalkForwardConfig,
     WalkForwardHarness,
 )
-from src.backtest.backtest import (
+from macrorates.backtest.backtest import (
     compute_episode_performance,
     compute_regime_robustness_table,
     CostModelV1Config,
     RelativeValueBacktestEngine,
 )
-from src.strategy.portfolio import compute_continuous_positions
+from macrorates.strategy.portfolio import compute_continuous_positions
 
 
 def test_episodes_config_loading():

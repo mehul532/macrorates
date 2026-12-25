@@ -4,7 +4,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from src.futures.futures_analytics import (
+from macrorates.futures.futures_analytics import (
     ContractSpec,
     DatabentoFuturesClient,
     DeliverableBond,

@@ -7,10 +7,10 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from src.curve.canonical import CANONICAL_TENORS
-from src.curve.nelson_siegel import StaticNelsonSiegel
-from src.curve.svensson import SvenssonCurve, svensson_loadings, compute_aic_bic
-from src.strategy.signals import compute_svensson_factor_signals
+from macrorates.curve.canonical import CANONICAL_TENORS
+from macrorates.curve.nelson_siegel import StaticNelsonSiegel
+from macrorates.curve.svensson import SvenssonCurve, svensson_loadings, compute_aic_bic
+from macrorates.strategy.signals import compute_svensson_factor_signals
 
 
 @pytest.fixture

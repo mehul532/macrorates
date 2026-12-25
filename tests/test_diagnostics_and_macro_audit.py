@@ -19,18 +19,18 @@ import pandas as pd
 import pytest
 
 import datetime
-from src.strategy.backtest import SyntheticDV01Backtest, CostModelV1Config, TradeLedger
-from src.strategy.portfolio import allocate_2s10s_spread, compute_continuous_positions
-from src.strategy.signals import map_curve_forecast_to_spread_signal
-from src.curve.nelson_siegel import StaticNelsonSiegel, nelson_siegel_loadings
-from src.futures.intraday_response import IntradayEventWindowExtractor, CURATED_HIGH_PROFILE_EVENTS
-from src.backtest.walk_forward import (
+from macrorates.strategy.backtest import SyntheticDV01Backtest, CostModelV1Config, TradeLedger
+from macrorates.strategy.portfolio import allocate_2s10s_spread, compute_continuous_positions
+from macrorates.strategy.signals import map_curve_forecast_to_spread_signal
+from macrorates.curve.nelson_siegel import StaticNelsonSiegel, nelson_siegel_loadings
+from macrorates.futures.intraday_response import IntradayEventWindowExtractor, CURATED_HIGH_PROFILE_EVENTS
+from macrorates.backtest.walk_forward import (
     WalkForwardHarness,
     WalkForwardConfig,
     parse_macro_timestamp_availability,
     MacroTimestampAudit,
 )
-from ml_baseline import write_verdict_report
+from scripts.run_ml_baseline import write_verdict_report
 
 
 def _make_daily_dates(start: str = "2024-01-02", n_days: int = 60) -> pd.DatetimeIndex:

@@ -11,20 +11,20 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from src.backtest.walk_forward import WalkForwardConfig, WalkForwardHarness
-from src.curve.nelson_siegel import nelson_siegel_loadings
-from src.futures.futures_analytics import (
+from macrorates.backtest.walk_forward import WalkForwardConfig, WalkForwardHarness
+from macrorates.curve.nelson_siegel import nelson_siegel_loadings
+from macrorates.futures.futures_analytics import (
     TREASURY_FUTURES_SPECS,
     DeliverableBond,
     calculate_contract_dv01_and_duration,
     calculate_conversion_factor,
 )
-from src.macro.macro_surprises import MacroRegressionEngine, SurpriseEngine
-from src.model.ml_baseline import FactorFeatureEngineer
-from src.state_space.state_space import KalmanFilterSmoother
-from src.strategy.backtest import RelativeValueBacktestEngine
-from src.strategy.portfolio import allocate_2s10s_spread
-from src.strategy.signals import compute_dns_factor_signals, compute_slope_zscore_signals
+from macrorates.macro.macro_surprises import MacroRegressionEngine, SurpriseEngine
+from macrorates.model.ml_baseline import FactorFeatureEngineer
+from macrorates.state_space.state_space import KalmanFilterSmoother
+from macrorates.strategy.backtest import RelativeValueBacktestEngine
+from macrorates.strategy.portfolio import allocate_2s10s_spread
+from macrorates.strategy.signals import compute_dns_factor_signals, compute_slope_zscore_signals
 
 
 def test_filter_smoother_and_likelihood_match_the_joint_gaussian():

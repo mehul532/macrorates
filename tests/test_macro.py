@@ -4,7 +4,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from src.macro.macro_surprises import (
+from macrorates.macro.macro_surprises import (
     PANEL_PATH,
     MacroEventHarmonizer,
     MacroRegressionEngine,

@@ -16,7 +16,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
-from src.futures.intraday_response import (
+from macrorates.futures.intraday_response import (
     CURATED_HIGH_PROFILE_EVENTS,
     FrontloadingVsDriftAnalyzer,
     HighProfileEventRegistry,

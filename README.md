@@ -60,7 +60,7 @@ The intraday futures study runs on a synthetic jump-diffusion generator rather t
 > [!NOTE]
 > **Research integrity standards**:
 > 1. **Synthetic CMT/DV01 Proxy vs. Executable Futures**:
->    The daily backtest engine (`src/strategy/backtest.py`, `src/backtest/walk_forward.py`) implements a **synthetic research proxy** using indicative Constant Maturity Treasury (CMT) closing quotes. CMT yields are built from indicative bid-side quotes taken near 3:30 PM ET and posted by about 6:00 PM ET, so they cannot be traded at that day's close. Live execution requires the dedicated CME futures execution model.
+>    The daily backtest engine (`src/macrorates/strategy/backtest.py`, `src/macrorates/backtest/walk_forward.py`) implements a **synthetic research proxy** using indicative Constant Maturity Treasury (CMT) closing quotes. CMT yields are built from indicative bid-side quotes taken near 3:30 PM ET and posted by about 6:00 PM ET, so they cannot be traded at that day's close. Live execution requires the dedicated CME futures execution model.
 > 2. **Formal Forecast Protocol & Invalidation of Legacy Multipliers**:
 >    Early scorecards used artificial scaling multipliers (`* 0.95`, etc.). They were withdrawn, and `walk_forward_metrics_scorecard.json` comes from a new run without them. Out-of-sample evaluation strictly enforces the `ForecastLedger` contract with genuine one-step rolling predictions, per-tenor observable curve RMSEs, and bit-for-bit invariance under future asymmetric perturbations.
 > 3. **Observational vs. Causal Attribution**:
@@ -157,7 +157,7 @@ macrorates/
 │       ├── factor_panel.parquet     # Fitted NS, Kalman and PCA factors
 │       ├── macro_surprises.parquet  # Economic release surprise panel
 │       └── intraday_events/         # Cached event windows (provenance unverified; see intraday_verdict.md)
-├── src/
+├── src/macrorates/              # The Python package
 │   ├── curve/                   # Nelson-Siegel, Svensson, and PCA fitters
 │   ├── state_space/             # Kalman filter, latent factor state-space estimation
 │   ├── macro/                   # Macro surprises, local projections & dynamic factor model
@@ -167,15 +167,14 @@ macrorates/
 │   └── data/                    # Ingestion, gap detection, and metadata routines
 ├── notebooks/                   # Research walkthroughs with their results (07 and 08 need data you supply)
 ├── reports/                     # Performance summaries, factor attribution decks
-├── scripts/                     # Utility scripts (GIF demo, report figures)
+├── scripts/                     # Command lines that rebuild the reports and figures
+│   ├── generate_*_report.py     # Curve, state-space and macro metrics
+│   ├── run_ml_baseline.py       # Walk-forward run, gradient boosting included, and its verdict
+│   ├── run_svensson_empirical_evaluation.py
+│   ├── run_intraday_event_study.py
+│   └── estimate_state_space_models.py   # Regime-switching and Bayesian models
 ├── tests/                       # Pytest test suite (smoke tests, gap tests, regressions)
 ├── app.py                       # Interactive Streamlit "Yield Curve Event Explorer"
-├── basis.py                     # Entry point: cash/futures basis & implied repo rate analysis
-├── bayesian_state_space.py      # Entry point: Bayesian & regime-switching Nelson-Siegel estimation
-├── dfm_nowcast.py               # Entry point: dynamic factor model (DFM) macro nowcasting
-├── intraday_response.py         # Entry point: intraday Treasury futures event study & local projections
-├── ml_baseline.py               # Entry point: gradient-boosted factor forecaster & SHAP attribution
-├── svensson.py                  # Standalone 4-factor Svensson curve model deliverable
 └── pyproject.toml
 ```
 
@@ -200,6 +199,9 @@ pytest
 
 # Launch the interactive Streamlit Yield Curve Event Explorer
 streamlit run app.py
+
+# Rebuild a report, for example the walk-forward verdict (about 10 minutes; --quick only prints two folds)
+python scripts/run_ml_baseline.py
 ```
 
 ---
@@ -239,7 +241,7 @@ MacroRates implements rigorous research integrity standards to eliminate causal 
    - The walk-forward harness re-estimates the Kalman and state-space parameters inside each training window, with bounded diagonal VAR(1) transition priors. The state-space report in the findings table uses full-sample parameters.
 3. **Point-in-Time Macro Surprises & Expanding Betas**:
    - Separated consensus announcement surprises ($S_{\text{ann}}$) from rolling model innovations ($S_{\text{model}}$).
-   - The published panel divides each series by one constant, its full-sample standard deviation. That sets the unit of the event study, not its t-statistics. `python -m src.macro.macro_surprises --from-panel` rebuilds the panel from the releases saved in it.
+   - The published panel divides each series by one constant, its full-sample standard deviation. That sets the unit of the event study, not its t-statistics. `python -m macrorates.macro.macro_surprises --from-panel` rebuilds the panel from the releases saved in it.
    - The walk-forward harness estimates macro betas on its training window only.
 4. **Causal Machine Learning Factor Forecaster**:
    - Gradient-Boosted Model (GBM) with explicit backend selection (`sklearn`, `lightgbm`, `xgboost`).

@@ -19,22 +19,22 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from src.backtest.walk_forward import (
+from macrorates.backtest.walk_forward import (
     WalkForwardConfig,
     WalkForwardHarness,
     ForecastLedger,
     ForecastStatus,
     compute_observable_spreads,
 )
-from src.model.ml_baseline import (
+from macrorates.model.ml_baseline import (
     FactorFeatureEngineer,
     GBMForecasterConfig,
     GradientBoostedFactorForecaster,
 )
-from src.curve.canonical import CANONICAL_TENORS
-from src.state_space.state_space import estimate_and_filter_state_space
-from src.strategy.portfolio import compute_continuous_positions
-from src.backtest.backtest import RelativeValueBacktestEngine
+from macrorates.curve.canonical import CANONICAL_TENORS
+from macrorates.state_space.state_space import estimate_and_filter_state_space
+from macrorates.strategy.portfolio import compute_continuous_positions
+from macrorates.backtest.backtest import RelativeValueBacktestEngine
 
 
 @pytest.fixture(scope="module")

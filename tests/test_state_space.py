@@ -8,8 +8,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from src.curve.nelson_siegel import StaticNelsonSiegel, nelson_siegel_loadings
-from src.state_space.state_space import (
+from macrorates.curve.nelson_siegel import StaticNelsonSiegel, nelson_siegel_loadings
+from macrorates.state_space.state_space import (
     DynamicNelsonSiegelMLE,
     KalmanFilterSmoother,
     estimate_and_filter_state_space,

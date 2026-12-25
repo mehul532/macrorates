@@ -19,14 +19,14 @@ import numpy as np
 import pandas as pd
 import streamlit as st
 
-from src.curve.nelson_siegel import StaticNelsonSiegel, nelson_siegel_loadings
-from src.strategy.portfolio import (
+from macrorates.curve.nelson_siegel import StaticNelsonSiegel, nelson_siegel_loadings
+from macrorates.strategy.portfolio import (
     allocate_2s10s_spread,
     allocate_2s5s10s_butterfly,
     DEFAULT_FUTURES_DV01,
 )
-from src.strategy.signals import MACRO_EVENT_BETAS
-from src.futures.futures_analytics import TREASURY_FUTURES_SPECS
+from macrorates.strategy.signals import MACRO_EVENT_BETAS
+from macrorates.futures.futures_analytics import TREASURY_FUTURES_SPECS
 
 # Page Configuration
 st.set_page_config(

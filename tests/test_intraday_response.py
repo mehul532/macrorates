@@ -17,7 +17,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from src.futures.intraday_response import (
+from macrorates.futures.intraday_response import (
     CURATED_HIGH_PROFILE_EVENTS,
     DatabentoIntradayProvider,
     EventWindowSummary,

@@ -10,13 +10,13 @@ import matplotlib.dates as mdates
 import numpy as np
 import pandas as pd
 
-from src.data.fred_ingest import CMT_SERIES_CONFIG
-from src.data.pipeline import load_yield_panel
-from src.state_space.bayesian_state_space import (
+from macrorates.data.fred_ingest import CMT_SERIES_CONFIG
+from macrorates.data.pipeline import load_yield_panel
+from macrorates.state_space.bayesian_state_space import (
     RegimeSwitchingNelsonSiegel,
     BayesianNelsonSiegelSampler,
 )
-from src.state_space.state_space import estimate_and_filter_state_space
+from macrorates.state_space.state_space import estimate_and_filter_state_space
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(name)s: %(message)s")
 logger = logging.getLogger("generate_figures")

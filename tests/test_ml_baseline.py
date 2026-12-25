@@ -14,13 +14,13 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from src.model.ml_baseline import (
+from macrorates.model.ml_baseline import (
     FactorFeatureEngineer,
     GBMForecasterConfig,
     GradientBoostedFactorForecaster,
     run_ml_factor_forecasting,
 )
-from src.backtest.walk_forward import WalkForwardConfig, WalkForwardHarness
+from macrorates.backtest.walk_forward import WalkForwardConfig, WalkForwardHarness
 
 
 def test_feature_engineer_no_leakage():

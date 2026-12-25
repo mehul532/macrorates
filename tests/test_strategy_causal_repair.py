@@ -15,20 +15,20 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from src.strategy.backtest import (
+from macrorates.strategy.backtest import (
     SyntheticDV01Backtest,
     CostModelV1Config,
     TradeLedger,
     compute_proxy_roll_dates,
 )
-from src.strategy.portfolio import (
+from macrorates.strategy.portfolio import (
     allocate_2s10s_spread,
     allocate_2s5s10s_butterfly,
     compute_continuous_positions,
     DEFAULT_FUTURES_DV01,
 )
-from src.strategy.signals import map_curve_forecast_to_spread_signal
-from src.futures.futures_analytics import TREASURY_FUTURES_SPECS
+from macrorates.strategy.signals import map_curve_forecast_to_spread_signal
+from macrorates.futures.futures_analytics import TREASURY_FUTURES_SPECS
 
 
 def _make_daily_dates(start: str = "2023-01-03", n_days: int = 260) -> pd.DatetimeIndex:

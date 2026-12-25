@@ -16,12 +16,8 @@ Executes:
 import json
 import logging
 from pathlib import Path
-import sys
 
-# Ensure root in path
 root_dir = Path(__file__).resolve().parent.parent
-if str(root_dir) not in sys.path:
-    sys.path.insert(0, str(root_dir))
 
 import os
 os.environ["MPLCONFIGDIR"] = str(root_dir / ".cache" / "matplotlib")
@@ -34,11 +30,11 @@ import numpy as np
 import pandas as pd
 import statsmodels.api as sm
 
-from src.curve.nelson_siegel import StaticNelsonSiegel, nelson_siegel_loadings
-from src.curve.svensson import SvenssonCurve, svensson_loadings, compute_aic_bic
-from src.strategy.signals import compute_dns_factor_signals, compute_svensson_factor_signals, compute_macro_surprise_signals
-from src.strategy.portfolio import compute_continuous_positions
-from src.strategy.backtest import RelativeValueBacktestEngine, CostModelV1Config
+from macrorates.curve.nelson_siegel import StaticNelsonSiegel, nelson_siegel_loadings
+from macrorates.curve.svensson import SvenssonCurve, svensson_loadings, compute_aic_bic
+from macrorates.strategy.signals import compute_dns_factor_signals, compute_svensson_factor_signals, compute_macro_surprise_signals
+from macrorates.strategy.portfolio import compute_continuous_positions
+from macrorates.strategy.backtest import RelativeValueBacktestEngine, CostModelV1Config
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)

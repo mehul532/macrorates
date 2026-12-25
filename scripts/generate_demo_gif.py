@@ -27,7 +27,7 @@ import pandas as pd
 from PIL import Image
 
 from app import load_app_data, closes_around_event, entry_costs, fit_smooth_curve, ICONIC_PRESETS, MATURITIES, TENOR_COLS
-from src.strategy.portfolio import allocate_2s10s_spread, allocate_2s5s10s_butterfly, DEFAULT_FUTURES_DV01
+from macrorates.strategy.portfolio import allocate_2s10s_spread, allocate_2s5s10s_butterfly, DEFAULT_FUTURES_DV01
 
 
 def render_event_figure(

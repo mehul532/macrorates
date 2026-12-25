@@ -17,7 +17,7 @@ from app import (
     MATURITIES,
     TENOR_COLS,
 )
-from src.strategy.portfolio import allocate_2s10s_spread, allocate_2s5s10s_butterfly
+from macrorates.strategy.portfolio import allocate_2s10s_spread, allocate_2s5s10s_butterfly
 
 APP = Path(__file__).resolve().parents[1] / "app.py"
 
@@ -121,7 +121,7 @@ def test_curve_diagnosis_agrees_with_the_observed_curve(preset):
 def test_app_entry_costs_match_the_backtest_engine():
     """ZT and ZF tick at $7.8125 and ZN at $15.625; the app must charge what the engine charges."""
     from app import entry_costs
-    from src.strategy.backtest import SyntheticDV01Backtest
+    from macrorates.strategy.backtest import SyntheticDV01Backtest
 
     trade = allocate_2s5s10s_butterfly(signal=1.0, target_dv01=10_000.0)
     day = pd.date_range("2024-01-02", periods=2, freq="B")

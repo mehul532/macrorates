@@ -4,14 +4,14 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from src.curve.curve import fit_pca, fit_static_nelson_siegel
-from src.curve.nelson_siegel import (
+from macrorates.curve.curve import fit_pca, fit_static_nelson_siegel
+from macrorates.curve.nelson_siegel import (
     StaticNelsonSiegel,
     curvature_peak_maturity,
     nelson_siegel_loadings,
 )
-from src.curve.pca import YieldCurvePCA
-from src.curve.svensson import SvenssonCurve, svensson_loadings
+from macrorates.curve.pca import YieldCurvePCA
+from macrorates.curve.svensson import SvenssonCurve, svensson_loadings
 
 
 def test_nelson_siegel_synthetic_exact_recovery():

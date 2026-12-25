@@ -6,7 +6,7 @@ import tempfile
 
 import numpy as np
 
-from src.data.metadata import DatasetMetadata, MissingnessReport, create_metadata_record, write_json
+from macrorates.data.metadata import DatasetMetadata, MissingnessReport, create_metadata_record, write_json
 
 
 def test_missing_numbers_are_written_as_null(tmp_path):

@@ -9,8 +9,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from src.backtest.contracts import ForecastLedger, ForecastStatus
-from src.backtest.evaluation_gate import (
+from macrorates.backtest.contracts import ForecastLedger, ForecastStatus
+from macrorates.backtest.evaluation_gate import (
     EvaluationTier,
     FoldAsOfManifest,
     FoldEventCoverage,
@@ -22,12 +22,12 @@ from src.backtest.evaluation_gate import (
     RunManifest,
     YieldObservationTrace,
 )
-from src.backtest.walk_forward import (
+from macrorates.backtest.walk_forward import (
     WalkForwardConfig,
     WalkForwardHarness,
 )
-from src.macro.macro_surprises import SurpriseEngine
-from src.model.ml_baseline import (
+from macrorates.macro.macro_surprises import SurpriseEngine
+from macrorates.model.ml_baseline import (
     FactorFeatureEngineer,
     GBMForecasterConfig,
     GradientBoostedFactorForecaster,
