@@ -2,7 +2,7 @@
 
 [![tests](https://github.com/mehul532/macrorates/actions/workflows/tests.yml/badge.svg)](https://github.com/mehul532/macrorates/actions/workflows/tests.yml)
 
-MacroRates studies how macroeconomic information propagates through the U.S. Treasury term structure. It compares statistical and structural yield-curve factor models, estimates latent dynamics with state-space methods, measures the term structure's response to macroeconomic shocks, and tests whether that response supports out-of-sample DV01-neutral Treasury relative-value strategies.
+MacroRates studies how macroeconomic information propagates through the U.S. Treasury term structure. It compares statistical and structural yield-curve factor models, estimates latent dynamics with state-space methods, measures the term structure's response to macroeconomic shocks, and tests whether that response supports DV01-neutral Treasury relative-value strategies out of sample. So far it does not.
 
 Treasury yields → term-structure estimation → latent Level/Slope/Curvature → state-space dynamics → macro shocks → curve response → relative-value signal → DV01-neutral trade → out-of-sample P&L + attribution
 
@@ -10,17 +10,18 @@ Treasury yields → term-structure estimation → latent Level/Slope/Curvature �
 
 ## Findings so far
 
-Each figure below comes from a committed report in [`reports/`](reports/). The strategy layer has not yet passed its own out-of-sample gate, so the project makes no trading-profit claim.
+Each figure below comes from a committed report in [`reports/`](reports/). The project makes no trading-profit claim.
 
 | Question | What the committed reports show |
 | :--- | :--- |
 | How many factors drive the curve? | Three principal components explain 99.8% of the variance of yield levels and 92.0% of daily yield changes (2006–2026, 5,152 trading days). [`curve_summary_metrics.json`](reports/curve_summary_metrics.json) |
 | Is Svensson worth two extra parameters? | It cuts in-sample fitting error from 5.84 to 2.84 bp, but predicts a tenor left out of the fit worse: 11.5 against 8.9 bp at the median (2000–2026). A few dates where its second hump runs off lift its mean to 34.4 bp, against 10.3 bp. Nelson–Siegel stays the core model; with the fixed decay used in the state-space model it fits to 10.5 bp. [`svensson_comparison_scorecard.json`](reports/svensson_comparison_scorecard.json) |
-| Do state-space forecasts beat a random walk? | No. One-day-ahead RMSE is 5.32 bp for the random walk, 12.87 bp for two-step OLS + VAR(1) and 15.30 bp for the Kalman filter; the random walk also wins at 5 and 21 days. The model parameters are fitted on the full sample, and most of the gap is how closely three factors fit the curve, not how they are forecast. [`state_space_summary_metrics.json`](reports/state_space_summary_metrics.json) |
+| Do state-space forecasts beat a random walk? | No. One-day-ahead RMSE is 5.3 bp for the random walk, 12.9 bp for two-step OLS + VAR(1) and 15.3 bp for the Kalman filter; the random walk also wins at 5 and 21 days. The model parameters are fitted on the full sample, and most of the gap is how closely three factors fit the curve, not how they are forecast. [`state_space_summary_metrics.json`](reports/state_space_summary_metrics.json) |
 | Do macro surprises move the curve? | A one-standard-deviation CPI surprise moves the level factor by 1.17 bp on release day (HAC t = 3.3, 165 releases). One standard deviation is 0.13 percentage points of year-over-year CPI inflation, measured over the full sample. [`macro_summary_metrics.json`](reports/macro_summary_metrics.json) |
-| Does the macro overlay add trading value? | Not evaluable yet. The point-in-time gate requires at least 252 untouched trading days and 20 releases; the latest run had 57 days and no releases, and in that window the overlay's P&L exactly matched a 60%-exposure control. [`ml_baseline_verdict.md`](reports/ml_baseline_verdict.md) |
+| Do the strategies make money? | Not measurably. Refitted every month over 4,400 trading days (2009–2026), five models trading the 2s10s spread have Sharpe ratios of 0.09 to 0.26 after costs, with a standard error of about 0.24. The Nelson–Siegel versions trade mostly their own misfit of the curve: with that taken out, their Sharpe ratios are −0.28 and −0.29. [`walk_forward_metrics_scorecard.json`](reports/walk_forward_metrics_scorecard.json), [notebook 05](notebooks/05_walk_forward_regimes_and_robustness.ipynb) |
+| Does the macro overlay add trading value? | No. In the same run its Sharpe ratio is 0.23, against 0.26 without it and 0.26 for a constant 60% position. It acted on 336 days. This is development evidence: the project's own gate also asks for survey values with verified timestamps and for tradable prices, which it does not have. [`ml_baseline_verdict.md`](reports/ml_baseline_verdict.md) |
 
-An earlier walk-forward scorecard was withdrawn after an audit found artificial error multipliers, and the relative-value scorecard of notebook 04 was computed before a signal-sign repair. Both, and the five figures drawn from them, are kept only as files stamped `INVALIDATED` for the audit trail. The intraday futures study runs on a synthetic jump-diffusion generator rather than exchange data, so it tests the pipeline, not the market ([`intraday_verdict.md`](reports/intraday_verdict.md)).
+The intraday futures study runs on a synthetic jump-diffusion generator rather than exchange data, so it tests the pipeline, not the market ([`intraday_verdict.md`](reports/intraday_verdict.md)).
 
 ---
 
@@ -61,7 +62,7 @@ An earlier walk-forward scorecard was withdrawn after an audit found artificial 
 > 1. **Synthetic CMT/DV01 Proxy vs. Executable Futures**:
 >    The daily backtest engine (`src/strategy/backtest.py`, `src/backtest/walk_forward.py`) implements a **synthetic research proxy** using indicative Constant Maturity Treasury (CMT) closing quotes. CMT yields are built from indicative bid-side quotes taken near 3:30 PM ET and posted by about 6:00 PM ET, so they cannot be traded at that day's close. Live execution requires the dedicated CME futures execution model.
 > 2. **Formal Forecast Protocol & Invalidation of Legacy Multipliers**:
->    Legacy scorecards that used artificial scaling multipliers (`* 0.95`, etc.) have been withdrawn; they remain in `reports/` only as files stamped `INVALIDATED` for the audit trail. Out-of-sample evaluation strictly enforces the `ForecastLedger` contract with genuine one-step rolling predictions, per-tenor observable curve RMSEs, and bit-for-bit invariance under future asymmetric perturbations.
+>    Early scorecards used artificial scaling multipliers (`* 0.95`, etc.). They were withdrawn, and `walk_forward_metrics_scorecard.json` comes from a new run without them. Out-of-sample evaluation strictly enforces the `ForecastLedger` contract with genuine one-step rolling predictions, per-tenor observable curve RMSEs, and bit-for-bit invariance under future asymmetric perturbations.
 > 3. **Observational vs. Causal Attribution**:
 >    Machine learning TreeSHAP and Gini feature rankings represent statistical feature attributions within fitted decision trees. They are descriptive diagnostic metrics, not proofs of macroeconomic causal transmission mechanisms.
 > 4. **Common-Sample Benchmark Discipline**:
@@ -164,9 +165,9 @@ macrorates/
 │   ├── strategy/                # Relative value signals & butterfly trades
 │   ├── backtest/                # Walk-forward simulator, cost models & attribution
 │   └── data/                    # Ingestion, gap detection, and metadata routines
-├── notebooks/                   # Research walkthroughs and exploratory analysis
+├── notebooks/                   # Research walkthroughs with their results (07 and 08 need data you supply)
 ├── reports/                     # Performance summaries, factor attribution decks
-├── scripts/                     # Utility scripts (GIF demo, notebook builders, report figures)
+├── scripts/                     # Utility scripts (GIF demo, report figures)
 ├── tests/                       # Pytest test suite (smoke tests, gap tests, regressions)
 ├── app.py                       # Interactive Streamlit "Yield Curve Event Explorer"
 ├── basis.py                     # Entry point: cash/futures basis & implied repo rate analysis
@@ -194,7 +195,7 @@ source .venv/bin/activate
 # Install the package with test dependencies
 pip install -e ".[dev]"
 
-# Run the test suite (199 tests; 4 skip unless the local data caches or PyMC are present)
+# Run the test suite (205 tests; 4 skip unless the local data caches or PyMC are present)
 pytest
 
 # Launch the interactive Streamlit Yield Curve Event Explorer
