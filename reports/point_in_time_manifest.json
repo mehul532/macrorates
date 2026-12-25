@@ -1,7 +1,7 @@
 {
   "run_id": "walk_forward_evaluation",
-  "generated_at_utc": "2026-10-03T22:59:23.226272+00:00",
-  "git_commit": "841bf14c7b5734b350c6f09467c47ba8d4c5766d-dirty",
+  "generated_at_utc": "2026-10-03T22:57:30.020010+00:00",
+  "git_commit": "841bf14c7b5734b350c6f09467c47ba8d4c5766d",
   "run_mode": "QUICK_TWO_FOLD_EVALUATION",
   "evaluation_tier": "DEVELOPMENT_EVIDENCE",
   "gate_verdict": "NOT_EVALUABLE",
@@ -3202,5 +3202,5 @@
     "treasury_url": "https://home.treasury.gov/policy-issues/financing-the-government/interest-rate-statistics/",
     "curve_provenance": "DNS_Kalman_Macro yield predictions are labeled COPIED_DNS_CURVE_FORECAST."
   },
-  "manifest_sha256": "28b9d85b6c6cb94a0f233701e80146aaa2a90ed45e43ef197f7fd0daf59eca06"
+  "manifest_sha256": "02deb45c45c8eef8843e0bce65ad7b6d6a0f5d7b9752ad1b5933ff4bde483cdb"
 }

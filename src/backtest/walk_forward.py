@@ -329,6 +329,8 @@ class WalkForwardConfig:
     target_dv01: float = 10_000.0
     cost_config: CostModelV1Config = field(default_factory=CostModelV1Config)
     gbm_backend: str = "sklearn"
+    # Where to write the run manifest; None keeps it in run_metadata only (tests must not touch reports/)
+    manifest_path: Optional[str] = None
 
 
 class WalkForwardHarness:
@@ -1751,10 +1753,8 @@ class WalkForwardHarness:
             fold_coverage_df=fold_coverage_df,
             gate_eval=gate_eval,
         )
-        try:
-            PointInTimeEvaluationGate.save_manifest(run_manifest, "reports/point_in_time_manifest.json")
-        except Exception as e:
-            logger.warning("Failed to save point-in-time manifest: %s", e)
+        if self.config.manifest_path:
+            PointInTimeEvaluationGate.save_manifest(run_manifest, self.config.manifest_path)
 
         run_metadata = {
             "git_commit": git_prov["commit_or_dirty"],

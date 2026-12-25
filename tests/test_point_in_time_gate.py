@@ -326,9 +326,13 @@ def test_gate_verdict_not_evaluable_on_development_evidence():
     factor_df = pd.read_parquet("data/processed/factor_panel.parquet").iloc[-850:]
     macro_df = pd.read_parquet("data/processed/macro_surprises.parquet")
 
+    committed_manifest = Path("reports/point_in_time_manifest.json").read_bytes()
     cfg = WalkForwardConfig(train_window_days=756, refit_frequency_days=42)
     harness = WalkForwardHarness(yield_df, factor_df, macro_df, config=cfg)
     eval_res = harness.run_walk_forward_evaluation(strategy_type="2s10s", max_folds=2)
+
+    # Evaluating (and therefore testing) must not overwrite the manifest of the published run
+    assert Path("reports/point_in_time_manifest.json").read_bytes() == committed_manifest
 
     meta = eval_res["run_metadata"]
     assert "point_in_time_gate" in meta
@@ -354,8 +358,10 @@ def test_gate_verdict_not_evaluable_on_development_evidence():
         manifest_data = json.load(f)
     assert manifest_data["gate_verdict"] == "NOT_EVALUABLE"
     assert manifest_data["evaluation_tier"] == "DEVELOPMENT_EVIDENCE"
-    assert manifest_data["manifest_sha256"] != ""
     assert len(manifest_data["fold_manifests"]) == 2
+    # ... and be the manifest of the run the verdict describes
+    verdict = Path("reports/ml_baseline_verdict.md").read_text(encoding="utf-8")
+    assert f"`{manifest_data['manifest_sha256'][:16]}`" in verdict
 
 
 @pytest.mark.parametrize(

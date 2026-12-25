@@ -38,6 +38,7 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(na
 logger = logging.getLogger("ml_baseline")
 
 FIGURES_DIR = Path("reports/figures")
+MANIFEST_PATH = "reports/point_in_time_manifest.json"
 FIGURES_DIR.mkdir(parents=True, exist_ok=True)
 ARTIFACT_DIR = Path(os.environ.get("ANTIGRAVITY_ARTIFACT_DIR", "reports/figures"))
 
@@ -233,12 +234,12 @@ def main(quick: bool = False, plot_shap: bool = True):
         print("  Running quick mode (last 850 trading days, 2 folds)...")
         sub_yield = yield_df.iloc[-850:]
         sub_factor = factor_df.iloc[-850:]
-        wf_cfg = WalkForwardConfig(train_window_days=756, refit_frequency_days=42)
+        wf_cfg = WalkForwardConfig(train_window_days=756, refit_frequency_days=42, manifest_path=MANIFEST_PATH)
         harness = WalkForwardHarness(sub_yield, sub_factor, macro_df, config=wf_cfg)
         wf_results = harness.run_walk_forward_evaluation(strategy_type="2s10s", max_folds=2)
     else:
         print("  Running full walk-forward evaluation across entire 2006–2026 sample...")
-        wf_cfg = WalkForwardConfig(train_window_days=756, refit_frequency_days=21)
+        wf_cfg = WalkForwardConfig(train_window_days=756, refit_frequency_days=21, manifest_path=MANIFEST_PATH)
         harness = WalkForwardHarness(yield_df, factor_df, macro_df, config=wf_cfg)
         wf_results = harness.run_walk_forward_evaluation(strategy_type="2s10s")
 
