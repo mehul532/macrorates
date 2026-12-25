@@ -38,7 +38,7 @@ An earlier walk-forward scorecard was withdrawn after an audit found artificial 
                                    ▼
   [2] Term-Structure Estimation & Parametric Curve Fitting
       ├── Diebold-Li Dynamic Nelson-Siegel (DNS) [Level, Slope, Curvature]
-      ├── Svensson 6-Parameter Model (Curvature + Second Humper Factor)
+      ├── Svensson 6-Parameter Model (Curvature + Second Hump Factor)
       ├── Statistical Principal Component Analysis (PCA)
       └── Benchmark Comparison against GSW Ground Truth (Tracking Errors & Residuals)
                                    │
@@ -53,7 +53,7 @@ An earlier walk-forward scorecard was withdrawn after an audit found artificial 
       ├── Curve Mispricing & Butterfly Dislocation Signals (2Y-5Y-10Y, 5Y-10Y-30Y)
       ├── Analytical DV01-Neutral Weighting & Duration Immunization
       ├── Synthetic Constant Maturity Treasury (CMT) DV01-Neutral Proxy
-      └── Out-of-Sample Walk-Forward Backtesting, Deflated Sharpe Ratio, & Risk Attribution
+      └── Out-of-Sample Walk-Forward Backtesting & Risk Attribution
 ```
 
 > [!NOTE]
@@ -126,7 +126,7 @@ MacroRates enforces strict gap detection that classifies every calendar date $t 
 
 ## 4. Metadata Schema
 
-Every processed dataset generated in `data/processed/` is accompanied by an immutable metadata record (`.metadata.json`):
+The yield, GSW and macro-surprise panels in `data/processed/` are each accompanied by a metadata record (`.metadata.json`); the factor panel does not have one yet:
 
 - `source`: Authoritative issuing entity (e.g., FRED, Federal Reserve Board).
 - `retrieval_timestamp`: ISO 8601 UTC timestamp of data retrieval.
@@ -148,8 +148,8 @@ macrorates/
 │   ├── raw/
 │   │   ├── fred/                # Raw FRED CMT CSV series (DGS1MO..DGS30)
 │   │   ├── gsw/                 # Raw Federal Reserve GSW daily table
-│   │   ├── macro/               # High-frequency economic releases (CPI, NFP)
-│   │   └── futures/             # Treasury futures continuous contracts
+│   │   ├── macro/               # Consensus survey file goes here (not redistributed, no downloader)
+│   │   └── futures/             # Empty: no futures prices are included
 │   └── processed/
 │       ├── yield_panel.parquet      # Harmonized, gap-checked CMT yield panel
 │       ├── gsw_panel.parquet        # Cleaned GSW benchmark panel
@@ -159,14 +159,14 @@ macrorates/
 ├── src/
 │   ├── curve/                   # Nelson-Siegel, Svensson, and PCA fitters
 │   ├── state_space/             # Kalman filter, latent factor state-space estimation
-│   ├── macro/                   # Macro surprise extraction & SVAR models
+│   ├── macro/                   # Macro surprises, local projections & dynamic factor model
 │   ├── futures/                 # Contract roll methodology & duration/DV01
 │   ├── strategy/                # Relative value signals & butterfly trades
 │   ├── backtest/                # Walk-forward simulator, cost models & attribution
 │   └── data/                    # Ingestion, gap detection, and metadata routines
 ├── notebooks/                   # Research walkthroughs and exploratory analysis
 ├── reports/                     # Performance summaries, factor attribution decks
-├── scripts/                     # Utility scripts (GIF demo generator, data fetchers)
+├── scripts/                     # Utility scripts (GIF demo, notebook builders, report figures)
 ├── tests/                       # Pytest test suite (smoke tests, gap tests, regressions)
 ├── app.py                       # Interactive Streamlit "Yield Curve Event Explorer"
 ├── basis.py                     # Entry point: cash/futures basis & implied repo rate analysis
@@ -247,4 +247,4 @@ MacroRates implements rigorous research integrity standards to eliminate causal 
    - Bit-for-bit invariance under future asymmetric tenor and macro perturbations (`tests/test_integrity_e2e.py`).
    - Independent ledger-based scoring reconciliation matching baseline tables.
    - Comprehensive Common-Sample Comparison Table including Random Walk (curve benchmark), AR(1) baseline, PCA/VAR, DNS+Kalman, DNS+Kalman+macro, GBM, and Cash-Only (strategy benchmark).
-   - Git commit hash, run mode, seed, and data SHA-256 checksums embedded in all scorecard artifacts.
+   - Git commit hash, run mode, seed, and data SHA-256 checksums embedded in the extended walk-forward scorecard.
