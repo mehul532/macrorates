@@ -626,6 +626,23 @@ def evaluate_ols_vs_kalman(
     A_kf = ss_results.transition_matrix
     mu_kf = ss_results.mu
     beta_kf = ss_results.filtered_states[["level", "slope", "curvature"]].values
+    if T_train < T_len:
+        # ss_results was estimated on every row, test window included: for a true split
+        # re-estimate on the training rows and only filter forward from there.
+        train_df = pd.DataFrame(Y_obs[:T_train], columns=cols)
+        train_df[date_col] = ss_results.dates.values[:T_train]
+        ss_train = estimate_and_filter_state_space(
+            train_df,
+            maturities_dict,
+            lambda_param=ss_results.lambda_param,
+            date_col=date_col,
+            use_mle_optimization=ss_results.convergence_status == "CONVERGED_MLE",
+        )
+        A_kf, mu_kf = ss_train.transition_matrix, ss_train.mu
+        kf = KalmanFilterSmoother(
+            maturities, ss_results.lambda_param, mu_kf, A_kf, ss_train.state_cov, ss_train.obs_cov
+        )
+        beta_kf = kf.filter_and_smooth(Y_obs).filtered_states[["level", "slope", "curvature"]].values
 
     forecasting_scores = {}
     for h in forecast_horizons:

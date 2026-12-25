@@ -1,10 +1,12 @@
 """Unit tests for Linear Gaussian Dynamic Nelson-Siegel state-space models."""
 
+from dataclasses import replace
+
 import numpy as np
 import pandas as pd
 import pytest
 
-from src.curve.nelson_siegel import nelson_siegel_loadings
+from src.curve.nelson_siegel import StaticNelsonSiegel, nelson_siegel_loadings
 from src.state_space.state_space import (
     DynamicNelsonSiegelMLE,
     KalmanFilterSmoother,
@@ -121,3 +123,18 @@ def test_estimate_and_filter_pipeline():
     assert not np.isnan(res.log_likelihood)
     assert res.filtered_states.shape == (150, 4)
     assert res.smoothed_states.shape == (150, 4)
+
+
+def test_true_oos_split_ignores_kalman_parameters_fitted_on_the_test_window():
+    """With train_split set, the Kalman score may depend on the training rows only, not on ss_results' parameters."""
+    df, mat_dict, _, _, _ = generate_synthetic_dns_data(n_days=200, seed=7)
+    full = estimate_and_filter_state_space(df, mat_dict, use_mle_optimization=False)
+    ols = StaticNelsonSiegel().fit_panel(df, mat_dict)
+    other = replace(full, mu=full.mu + 1.0, transition_matrix=0.5 * np.eye(3))
+
+    scores = [
+        evaluate_ols_vs_kalman(df, mat_dict, ols, res, forecast_horizons=(1, 5, 21), train_split=0.8)
+        for res in (full, other)
+    ]
+    assert scores[0]["provenance"].startswith("TRUE_OOS_SPLIT")
+    assert scores[0]["forecasting"] == scores[1]["forecasting"]
