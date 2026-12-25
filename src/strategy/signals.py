@@ -9,8 +9,10 @@ Implements:
    with contemporaneous macro announcement surprise impulses (CPI, NFP, FOMC)
    from Milestone 4.
 
-Strict Zero-Lookahead Guarantee:
+Timing:
 All rolling means, standard deviations, and event shocks use data strictly <= t.
+MACRO_EVENT_BETAS are fixed constants, not estimates made at t, so the macro-conditioned
+signal in this module is not point-in-time. The walk-forward harness fits its own betas.
 """
 
 import logging
@@ -23,8 +25,9 @@ from src.curve.canonical import compute_observable_spreads
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
-# Milestone 4 Empirical Betas (from contemporaneous HAC regressions)
-# Response of Slope and Curvature factors in basis points per +1.0 sigma surprise
+# Hand-set event betas: Slope and Curvature response in basis points per +1.0 sigma surprise.
+# Only the CPI row matches a committed regression (reports/macro_summary_metrics.json). For FOMC the
+# committed regressions have the opposite sign (+0.99, -4.93); for NFP they give -0.65 and +0.08.
 MACRO_EVENT_BETAS = {
     "CPI": {
         "slope_beta": -0.26,       # Mild flattening (p=0.64)
@@ -35,11 +38,11 @@ MACRO_EVENT_BETAS = {
         "curvature_beta": 3.85,
     },
     "NFP": {
-        "slope_beta": -1.39,       # Strong bear flattening (p=0.002)
-        "curvature_beta": 4.38,    # Belly cheapens (p=0.014)
+        "slope_beta": -1.39,
+        "curvature_beta": 4.38,
     },
     "FOMC": {
-        "slope_beta": -1.63,       # Strong bear flattening (p=0.002)
+        "slope_beta": -1.63,
         "curvature_beta": 3.73,
     },
 }
@@ -112,7 +115,7 @@ def compute_dns_factor_signals(
     
     Uses Kalman filtered/smoothed Slope and Curvature latent factors.
     In Nelson-Siegel, beta_slope loading is (1 - e^(-lambda*tau)) / (lambda*tau).
-    A decrease in beta_slope corresponds to curve flattening / inversion.
+    An increase in beta_slope corresponds to curve flattening / inversion.
     Mean-reversion towards the rolling factor mean generates steepener/flattener
     and butterfly signals.
     """
