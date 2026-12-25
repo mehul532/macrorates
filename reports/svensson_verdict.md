@@ -1,11 +1,19 @@
-# Final Empirical Verdict: Does Svensson Earn a Permanent Spot in the Pipeline?
+# Does Svensson Earn a Place in the Core Pipeline?
 
-**Verdict: No. The Svensson 4-factor model does not earn a permanent spot in the core systematic trading pipeline and should remain a specialized diagnostic tool for extreme two-humped curve regimes.**
+**Verdict: No. It fits the curve it is shown better, but predicts a tenor it has not seen worse, so Nelson-Siegel stays the core model.**
 
-While the 4-factor Svensson extension modestly reduces cross-sectional fitting error across the 2000–2026 sample (in-sample RMSE decreases from **5.84 bp** to **4.23 bp**, with noticeable 3–5 bp improvements on rare two-humped inversion days such as August 2019 and June 2023), it **fails to justify its mathematical complexity on both information-theoretic and downstream economic criteria**:
-1. **Model Complexity Penalties & Marginal Generalization**: Under the Bayesian Information Criterion (BIC), the two extra parameters ($\Delta k = +2$) impose an aggressive penalty that almost entirely wipes out the log-likelihood gain ($\text{BIC}_{\text{NS}} = -56.00$ vs. $\text{BIC}_{\text{SV}} = -57.26$). Out-of-sample Leave-One-Out Cross-Validation (LOOCV) shows only an incremental 0.30 bp reduction in forecast error (**8.59 bp** vs. **8.89 bp**), indicating that the second hump overfits noise on ordinary trading days.
-2. **Extreme Econometric Collinearity**: When decay parameters $\lambda_1$ and $\lambda_2$ are re-optimized dynamically, the two curvature regressors become collinear ($\rho > 0.85$), causing factor variances to explode ($\beta_2$ and $\beta_3$ swing by hundreds of basis points with offsetting signs). Only by artificially freezing $\lambda_1$ and $\lambda_2$ can factor identification be salvaged.
-3. **Macro Irrelevance of the Second Curvature Factor**: Across 20+ years of high-frequency announcement surprises (CPI, Nonfarm Payrolls, FOMC decisions), the second curvature factor ($\Delta\beta_3$) produces **no uniquely significant macroeconomic response** ($t$-stats remain subdued, $p > 0.15$). Macro news propagates almost entirely through the primary slope ($\beta_1$) and primary intermediate belly curvature ($\beta_2$).
-4. **Degraded Downstream Trading Performance**: In systematic relative-value execution under the V1 cost model, Svensson-derived butterfly signals yield a lower Sharpe ratio (**0.342** vs. **0.378** for Nelson-Siegel) and higher transaction friction due to erratic factor hopping between the two curvature humps.
+Sample: 2000-01-01 to 2026-09-17. Both models refit their decay parameters every day.
 
-Consequently, standard Dynamic Nelson-Siegel (DNS) remains the superior, parsimonious foundation for macroeconomic term-structure transmission and systematic Treasury relative value.
+| Criterion | Nelson-Siegel | Svensson | Better |
+| :--- | :---: | :---: | :--- |
+| In-sample RMSE, mean of days | 5.84 bp | 2.84 bp | Svensson (it contains Nelson-Siegel) |
+| Mean BIC (lower is better) | -56.00 | -65.82 | Svensson |
+| Leave-one-out RMSE, mean | 10.33 bp | 34.40 bp | Nelson-Siegel |
+| Leave-one-out RMSE, median | 8.86 bp | 11.49 bp | Svensson better on 32% of dates |
+| 2s10s backtest Sharpe | -0.74 | -0.58 | see note |
+| 2s5s10s backtest Sharpe | -1.16 | -0.48 | see note |
+
+- **Leave-one-out** is computed on every tenth day. The decay parameters are re-estimated without the held-out tenor; the largest Svensson misses are at the ends of the curve, where it extrapolates.
+- **Two-humped days** (Nelson-Siegel to Svensson fit): 2019-08-14: 2.69 to 1.42 bp; 2023-06-01: 17.23 to 4.59 bp.
+- **Second curvature factor on release days** (fixed decay parameters, HAC): CPI t = 1.10, CORE_CPI t = 1.01, NFP t = 5.31, FOMC t = 1.54.
+- **Backtest note**: synthetic CMT proxy with same-close fills and full-sample inputs, before interest on cash. It is not evidence for either curve model.

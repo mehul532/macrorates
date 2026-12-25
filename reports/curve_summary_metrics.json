@@ -120,7 +120,7 @@
   "svensson_case_study": {
     "date": "2023-06-01",
     "ns_rmse_bp": 17.23,
-    "svensson_rmse_bp": 5.42,
-    "improvement_bp": 11.81
+    "svensson_rmse_bp": 4.59,
+    "improvement_bp": 12.64
   }
 }
