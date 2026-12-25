@@ -16,8 +16,8 @@ Each figure below comes from a committed report in [`reports/`](reports/). The s
 | :--- | :--- |
 | How many factors drive the curve? | Three principal components explain 99.8% of the variance of yield levels and 92.0% of daily yield changes (2006–2026, 5,152 trading days). [`curve_summary_metrics.json`](reports/curve_summary_metrics.json) |
 | Is Svensson worth two extra parameters? | It cuts in-sample fitting error from 5.84 to 2.84 bp, but predicts a tenor left out of the fit worse: 34.4 against 10.3 bp on average and 11.5 against 8.9 bp at the median (2000–2026). Nelson–Siegel stays the core model; with the fixed decay used in the state-space model it fits to 10.5 bp. [`svensson_comparison_scorecard.json`](reports/svensson_comparison_scorecard.json) |
-| Do state-space forecasts beat a random walk? | No. One-day-ahead RMSE is 5.32 bp for the random walk, 12.87 bp for two-step OLS + VAR(1) and 15.30 bp for the Kalman filter; the random walk also wins at 5 and 21 days. [`state_space_summary_metrics.json`](reports/state_space_summary_metrics.json) |
-| Do macro surprises move the curve? | A one-standard-deviation CPI surprise moves the level factor by 1.17 bp on release day (HAC t = 3.3, 165 releases). [`macro_summary_metrics.json`](reports/macro_summary_metrics.json) |
+| Do state-space forecasts beat a random walk? | No. One-day-ahead RMSE is 5.32 bp for the random walk, 12.87 bp for two-step OLS + VAR(1) and 15.30 bp for the Kalman filter; the random walk also wins at 5 and 21 days. The model parameters are fitted on the full sample, and most of the gap is how closely three factors fit the curve, not how they are forecast. [`state_space_summary_metrics.json`](reports/state_space_summary_metrics.json) |
+| Do macro surprises move the curve? | A one-standard-deviation CPI surprise moves the level factor by 1.17 bp on release day (HAC t = 3.3, 165 releases). One standard deviation is 0.13 percentage points of monthly CPI, measured over the full sample. [`macro_summary_metrics.json`](reports/macro_summary_metrics.json) |
 | Does the macro overlay add trading value? | Not evaluable yet. The point-in-time gate requires at least 252 untouched trading days and 20 releases; the latest run had 57 days and no releases, and in that window the overlay's P&L exactly matched a 60%-exposure control. [`ml_baseline_verdict.md`](reports/ml_baseline_verdict.md) |
 
 An earlier walk-forward scorecard was withdrawn after an audit found artificial error multipliers; it is kept only as a file stamped `INVALIDATED` for the audit trail. The intraday futures study runs on a synthetic jump-diffusion generator rather than exchange data, so it tests the pipeline, not the market ([`intraday_verdict.md`](reports/intraday_verdict.md)).
@@ -210,17 +210,19 @@ The **Yield Curve Event Explorer** is an institutional single-screen dashboard e
 $$\text{Macro Surprise } (S_{\text{ann}} / S_{\text{model}}) \longrightarrow \Delta\text{Yield Curve} \longrightarrow \Delta\text{Latent Factors } (L, S, C) \longrightarrow \text{DV01-Neutral Trade} \longrightarrow \text{P\&L Attribution}$$
 
 ### Key Features:
-1. **Macro Announcement Shock**: Computes true consensus-standardized announcement surprises ($S_{\text{ann}} = \frac{\text{Actual} - \text{Consensus}}{\hat{\sigma}}$) alongside rolling out-of-sample model innovations ($S_{\text{model}}$).
+1. **Macro Announcement Shock**: Shows the consensus surprise ($S_{\text{ann}} = \frac{\text{Actual} - \text{Consensus}}{\hat{\sigma}}$), or a rolling model innovation ($S_{\text{model}}$) for releases without a survey value. In the committed panel $\hat{\sigma}$ is the full-sample standard deviation, so the sizes are descriptive, not what was known on the day.
 2. **Term Structure Deformation**: Displays CMT market observations alongside fitted Nelson-Siegel smooth curves ($0.08\text{Y} \to 30\text{Y}$) before and after the event release, highlighting per-tenor basis-point shifts.
-3. **Latent Dynamic Factors**: Decomposes the movement into Kalman-smoothed Level, Slope, and Curvature shifts in basis points ($\Delta L, \Delta S, \Delta C$).
-4. **Systematic Trade Construction**: Recommends integer futures contract allocations for 2s10s curve flattener/steepeners or 2s-5s-10s butterflies, verifying that net portfolio DV01 remains within $<5\%$ of single-leg risk.
+3. **Latent Dynamic Factors**: Decomposes the movement into Kalman-filtered Level, Slope, and Curvature shifts in basis points ($\Delta L, \Delta S, \Delta C$).
+4. **Systematic Trade Construction**: Recommends integer futures contract allocations for 2s10s curve flattener/steepeners or 2s-5s-10s butterflies, checking that net DV01 stays within 5% of single-leg risk at fixed reference DV01s (\$38.38 ZT, \$45.18 ZF, \$85.23 ZN), not at the DV01 of that day's cheapest-to-deliver bond.
 5. **Full P&L Attribution Chain**: Reconciles Gross Curve P&L, contract slippage, exchange fees, and cash interest.
 
 ### Curated Historical Presets:
-- **June 15, 2022**: Fed 75bp Shock Hike (+5.98$\sigma$ surprise) $\to$ rapid curve flattening (-262 ZT / +118 ZN).
-- **May 12, 2021**: CPI Inflation Breakout (+4.58$\sigma$ surprise) $\to$ intermediate belly dislocation $\to$ 2s-5s-10s butterfly (+129 ZT / -219 ZF / +58 ZN).
-- **September 18, 2024**: Fed 50bp Jumbo Rate Cut (-5.98$\sigma$ dovish surprise) $\to$ front-end rally and curve steepener.
-- **June 5, 2020**: Post-Lockdown Jobs Rebound (+14.22$\sigma$ surprise) $\to$ violent bear steepener / shift.
+Only four of the 143 FOMC rows have a non-zero surprise, each 25 bp, so every FOMC miss shows as ±5.98$\sigma$.
+
+- **June 15, 2022**: Fed 75bp Shock Hike (+5.98$\sigma$ surprise). The 2-year fell 25 bp and the 10-year 16 bp, so 2s10s steepened by 9 bp and the flattener shown (-262 ZT / +118 ZN) lost money.
+- **May 12, 2021**: CPI Inflation Breakout (+4.58$\sigma$ surprise). The 5-year rose 7 bp and the 10-year 5 bp while the 2-year stood still, so 2s10s steepened by 5 bp and the flattener shown lost money.
+- **September 18, 2024**: Fed 50bp Jumbo Rate Cut (-5.98$\sigma$ dovish surprise). The 3-month fell 11 bp, but the 2-year rose 2 bp and the 10-year 5 bp; 2s10s steepened by 3 bp, in favour of the steepener shown.
+- **June 5, 2020**: Post-Lockdown Jobs Rebound (+14.22$\sigma$ surprise). The 2-year rose 3 bp and the 10-year 9 bp, a 6 bp bear steepening against the flattener shown.
 
 ---
 
@@ -233,10 +235,11 @@ MacroRates implements rigorous research integrity standards to eliminate causal 
    - Unavailable or failed models strictly record `status=UNAVAILABLE` and cannot acquire numeric RMSE.
 2. **True Rolling One-Step Forecasts & Canonical Tenors**:
    - Canonical 11-tenor mapping with boundary-safe origin-to-target evaluation ($t \to t+1$).
-   - Eliminated full-sample leakage in Kalman filtering and state-space estimation with bounded diagonal VAR(1) transition priors.
+   - The walk-forward harness re-estimates the Kalman and state-space parameters inside each training window, with bounded diagonal VAR(1) transition priors. The state-space report in the findings table uses full-sample parameters.
 3. **Point-in-Time Macro Surprises & Expanding Betas**:
    - Separated consensus announcement surprises ($S_{\text{ann}}$) from rolling model innovations ($S_{\text{model}}$).
-   - Point-in-time expanding standardization with min-history safety fallbacks; strictly out-of-sample macro beta estimation.
+   - The surprise engine scales each release by the standard deviation of earlier releases only. The committed `macro_surprises.parquet` was built before that change and still uses the full-sample one.
+   - The walk-forward harness estimates macro betas on its training window only.
 4. **Causal Machine Learning Factor Forecaster**:
    - Gradient-Boosted Model (GBM) with explicit backend selection (`sklearn`, `lightgbm`, `xgboost`).
    - Causal training slices with target maturity cutoff discipline; evaluated against true term structure targets with zero-increment predictor matching the Random Walk benchmark.
