@@ -59,7 +59,7 @@ An earlier walk-forward scorecard was withdrawn after an audit found artificial 
 > [!NOTE]
 > **Research integrity standards**:
 > 1. **Synthetic CMT/DV01 Proxy vs. Executable Futures**:
->    The daily backtest engine (`src/strategy/backtest.py`, `src/backtest/walk_forward.py`) implements a **synthetic research proxy** using indicative Constant Maturity Treasury (CMT) closing quotes. CMT yields are published after market close (~4:00–4:30 PM ET) based on bid-side quotes and cannot be executed at same-day closing prices in live markets. Live execution requires the dedicated CME futures execution model.
+>    The daily backtest engine (`src/strategy/backtest.py`, `src/backtest/walk_forward.py`) implements a **synthetic research proxy** using indicative Constant Maturity Treasury (CMT) closing quotes. CMT yields are built from indicative bid-side quotes taken near 3:30 PM ET and posted by about 6:00 PM ET, so they cannot be traded at that day's close. Live execution requires the dedicated CME futures execution model.
 > 2. **Formal Forecast Protocol & Invalidation of Legacy Multipliers**:
 >    Legacy scorecards that used artificial scaling multipliers (`* 0.95`, etc.) have been withdrawn; they remain in `reports/` only as files stamped `INVALIDATED` for the audit trail. Out-of-sample evaluation strictly enforces the `ForecastLedger` contract with genuine one-step rolling predictions, per-tenor observable curve RMSEs, and bit-for-bit invariance under future asymmetric perturbations.
 > 3. **Observational vs. Causal Attribution**:
@@ -78,7 +78,7 @@ An earlier walk-forward scorecard was withdrawn after an audit found artificial 
 It is crucial to distinguish between **Constant Maturity Treasury (CMT)** yields and **Raw Par Yields**:
 
 - **Raw Par Yield**: The coupon rate at which a newly auctioned Treasury security would price exactly at par ($100 face value). These rates exist only on primary auction dates and only for the specific tenors issued by the Treasury.
-- **Constant Maturity Treasury (CMT) Yield**: An interpolated par-equivalent yield calculated daily by the U.S. Department of the Treasury. The Treasury fits a quasi-cubic hermite spline through the closing market bids of actively traded on-the-run and off-the-run Treasury securities. CMT yields reflect the theoretical yield of a security traded at par with *precisely* the fixed maturity specified (e.g., exactly 10.0 years) on every business day.
+- **Constant Maturity Treasury (CMT) Yield**: An interpolated par-equivalent yield calculated daily by the U.S. Department of the Treasury. The Treasury fits a curve through indicative bid-side quotes taken near 3:30 PM ET: a quasi-cubic Hermite spline until December 2021, a monotone convex curve since December 6, 2021. CMT yields reflect the theoretical yield of a security traded at par with *precisely* the fixed maturity specified (e.g., exactly 10.0 years) on every business day.
 
 ### Tenors, FRED Series, and Known Structural Discontinuities
 
@@ -93,7 +93,7 @@ It is crucial to distinguish between **Constant Maturity Treasury (CMT)** yields
 | **5-Year** | `DGS5` | $5.0$ yr | 1962-01-02 | Intermediate liquidity anchor. |
 | **7-Year** | `DGS7` | $7.0$ yr | 1969-07-01 | Interpolated intermediate belly tenor. |
 | **10-Year**| `DGS10`| $10.0$ yr | 1962-01-02 | Global risk-free benchmark and duration anchor. |
-| **20-Year**| `DGS20`| $20.0$ yr | 1993-10-01* | **Discontinued**: Dec 31, 1986 – Sep 30, 1993 (Treasury suspended 20Y bond). Re-suspended in 2002 before modern reintroduction in May 2020. |
+| **20-Year**| `DGS20`| $20.0$ yr | 1993-10-01* | **Discontinued**: Dec 31, 1986 – Sep 30, 1993 (Treasury suspended 20Y bond). The series has no gap after that; new 20-year bonds were issued again from May 2020. |
 | **30-Year**| `DGS30`| $30.0$ yr | 1977-02-15* | **Discontinued**: Feb 18, 2002 – Feb 9, 2006. The Treasury suspended 30-year bond issuance during federal budget surplus expectations. Reintroduced Feb 2006. |
 
 ### Federal Reserve Gürkaynak-Sack-Wright (GSW) Dataset
