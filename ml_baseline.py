@@ -4,7 +4,8 @@ Root entry point and CLI for Milestone 14:
 Gradient-Boosted Model (LightGBM/GBM) Factor Forecaster, Walk-Forward Baseline Integration, and SHAP Attribution.
 
 Usage:
-  python ml_baseline.py [--quick] [--plot-shap]
+  python ml_baseline.py           # full walk-forward run (about 10 minutes), rewrites the reports
+  python ml_baseline.py --quick   # two folds on recent data (about 30 seconds), only prints
 """
 
 from __future__ import annotations
@@ -226,7 +227,7 @@ def main(quick: bool = False, plot_shap: bool = True):
             for rank, (feat, val) in enumerate(top5.items(), start=1):
                 print(f"    {rank}. {feat:25s} | Gini Imp: {val:.4f}")
 
-    if plot_shap:
+    if plot_shap and not quick:
         generate_shap_plots(shap_data, ml_eval["feature_names"])
 
     print("\n[4/5] Executing Walk-Forward Evaluation Harness...")
@@ -234,7 +235,7 @@ def main(quick: bool = False, plot_shap: bool = True):
         print("  Running quick mode (last 850 trading days, 2 folds)...")
         sub_yield = yield_df.iloc[-850:]
         sub_factor = factor_df.iloc[-850:]
-        wf_cfg = WalkForwardConfig(train_window_days=756, refit_frequency_days=42, manifest_path=MANIFEST_PATH)
+        wf_cfg = WalkForwardConfig(train_window_days=756, refit_frequency_days=42)
         harness = WalkForwardHarness(sub_yield, sub_factor, macro_df, config=wf_cfg)
         wf_results = harness.run_walk_forward_evaluation(strategy_type="2s10s", max_folds=2)
     else:
@@ -250,10 +251,18 @@ def main(quick: bool = False, plot_shap: bool = True):
     print("\n[5/5] Extended Common-Sample Comparison Table:")
     print(common_sample_table.to_string())
 
+    if quick:
+        print("\nQuick mode: the published reports are left as they are.")
+        return
+
     # Export extended scorecard to JSON
     scorecard_path = Path("reports/extended_walk_forward_metrics_scorecard.json")
     scorecard_payload = {
-        "metadata": run_meta,
+        # the manifest has a file of its own; its hash ties the two together
+        "metadata": {
+            **{key: value for key, value in run_meta.items() if key != "point_in_time_manifest"},
+            "manifest_sha256": run_meta["point_in_time_manifest"]["manifest_sha256"],
+        },
         "models": common_sample_table.to_dict(orient="index"),
         "common_sample_table": common_sample_table.to_dict(orient="index"),
     }
@@ -455,8 +464,8 @@ def write_verdict_report(
     # Dynamic 60% exposure control finding
     ctrl_pnl = get_table_val("DNS (60% Exposure Control)", pnl_col, np.nan)
     macro_pnl = get_table_val("DNS + Kalman + Macro", pnl_col, np.nan)
-    ctrl_sharpe = get_table_val("DNS (60% Exposure Control)", "Annualized Sharpe", np.nan)
-    macro_sharpe = get_table_val("DNS + Kalman + Macro", "Annualized Sharpe", np.nan)
+    ctrl_sharpe = get_table_val("DNS (60% Exposure Control)", "Strategy Sharpe", np.nan)
+    macro_sharpe = get_table_val("DNS + Kalman + Macro", "Strategy Sharpe", np.nan)
 
     if not np.isnan(ctrl_pnl) and not np.isnan(macro_pnl) and np.isclose(ctrl_pnl, macro_pnl, atol=1e-2):
         control_finding_text = (
@@ -559,6 +568,10 @@ def write_verdict_report(
                 f"{f.get('Missing Consensus or Timestamps', 0)} | {f.get('Nonzero Overlay Days', 0)} |"
             )
         fold_cov_table_md = "\n".join(fold_cov_lines)
+        if len(fold_cov_records) > 12:
+            fold_cov_table_md = (
+                f"<details><summary>All {len(fold_cov_records)} folds</summary>\n\n{fold_cov_table_md}\n\n</details>"
+            )
     else:
         fold_cov_table_md = "*Fold event coverage table unavailable.*"
 
@@ -708,7 +721,7 @@ def write_verdict_report(
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Run Milestone 14 ML Baseline and Attribution Analysis")
-    parser.add_argument("--quick", action="store_true", help="Run fast mode on recent sample")
+    parser.add_argument("--quick", action="store_true", help="Two folds on recent data; prints only")
     parser.add_argument("--plot-shap", action="store_true", default=True, help="Generate attribution figures")
     args = parser.parse_args()
     main(quick=args.quick, plot_shap=args.plot_shap)

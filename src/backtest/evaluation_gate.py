@@ -396,6 +396,16 @@ class PointInTimeEvaluationGate:
             "minimum_predeclared_sample_requirements": cls.MINIMUM_PREDECLARED_SAMPLE_REQUIREMENTS,
         }
 
+    @staticmethod
+    def _fold_record(fold: FoldAsOfManifest) -> Dict[str, Any]:
+        """The fold as a dictionary, with first, last and count in place of every single training day."""
+        record = asdict(fold)
+        trace = record["yield_trace"]
+        for key in ("observation_dates", "availability_timestamps"):
+            days = trace[key]
+            trace[key] = {"first": days[0], "last": days[-1], "count": len(days)} if days else None
+        return record
+
     @classmethod
     def build_run_manifest(
         cls,
@@ -436,7 +446,7 @@ class PointInTimeEvaluationGate:
             macro_alpha_verdict=gate_eval["macro_alpha_verdict"],
             missing_data_reasons=gate_eval["missing_data_reasons"],
             minimum_predeclared_sample_requirements=gate_eval["minimum_predeclared_sample_requirements"],
-            fold_manifests=[asdict(m) for m in fold_manifests],
+            fold_manifests=[cls._fold_record(m) for m in fold_manifests],
             event_coverage_table=fold_coverage_df.to_dict(orient="records"),
             disclosures=disclosures,
         )

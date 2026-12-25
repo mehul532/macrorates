@@ -976,7 +976,7 @@ def test_sample_independent_dynamic_verdict_report(tmp_path, monkeypatch):
     data = {
         "2s10s Spread RMSE (bp)": [1.50, 15.20, 14.80, 1.65, 1.60, 14.80, 14.80, np.nan],
         "Trading Net PnL ($)": [0.0, 12500.0, 12500.0, 14200.0, 14200.0, 7500.0, 7500.0, np.nan],
-        "Annualized Sharpe": [np.nan, 0.85, 0.85, 1.20, 1.22, 0.85, 0.85, np.nan],
+        "Strategy Sharpe": [np.nan, 0.85, 0.85, 1.20, 1.22, 0.85, 0.85, np.nan],
         "Hit Rate (%)": [np.nan, 58.5, 58.5, 62.0, 62.0, 58.5, 58.5, np.nan],
     }
     table = pd.DataFrame(data, index=models)
@@ -1332,7 +1332,7 @@ def _make_base_verdict_inputs():
     data = {
         "2s10s Spread RMSE (bp)": [1.50, 15.20, 14.80, 1.65, 1.60, 14.80, 14.80, np.nan],
         "Trading Net PnL ($)": [0.0, 12500.0, 12500.0, 14200.0, 14200.0, 7500.0, 7500.0, np.nan],
-        "Annualized Sharpe": [np.nan, 0.85, 0.85, 1.20, 1.22, 0.85, 0.85, np.nan],
+        "Strategy Sharpe": [np.nan, 0.85, 0.85, 1.20, 1.22, 0.85, 0.85, np.nan],
         "Hit Rate (%)": [np.nan, 58.5, 58.5, 62.0, 62.0, 58.5, 58.5, np.nan],
     }
     table = pd.DataFrame(data, index=models)
@@ -1446,6 +1446,7 @@ def test_verdict_report_active_macro_differs_from_control(tmp_path, monkeypatch)
     assert "$7,500.00" in content
     assert "$9,500.00" in content
     assert "+$2,000.00" in content
+    assert "Sharpe: N/A" not in content
     assert "identical to `DNS + Kalman + Macro`" not in content
 
 

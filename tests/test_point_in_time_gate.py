@@ -365,9 +365,9 @@ def test_gate_verdict_not_evaluable_on_development_evidence():
         manifest_data = json.load(f)
     assert manifest_data["gate_verdict"] == "NOT_EVALUABLE"
     assert manifest_data["evaluation_tier"] == "DEVELOPMENT_EVIDENCE"
-    assert len(manifest_data["fold_manifests"]) == 2
     # ... and be the manifest of the run the verdict describes
     verdict = Path("reports/ml_baseline_verdict.md").read_text(encoding="utf-8")
+    assert f"(Folds: {len(manifest_data['fold_manifests'])})" in verdict
     assert f"`{manifest_data['manifest_sha256'][:16]}`" in verdict
 
 
