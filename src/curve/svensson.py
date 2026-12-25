@@ -210,13 +210,23 @@ class SvenssonCurve:
                 res = y - (X @ beta)
                 return float(np.sum(res ** 2))
 
+            # The cost has several local minima, so a single start can stop at a fit worse than
+            # Nelson-Siegel. Start from the best node of a coarse grid as well and keep the lower cost.
+            nodes = np.geomspace(0.1, 30.0, 8)
+            grid_start = min(((a, b) for a in nodes for b in nodes), key=_cost)
             bounds = [bounds_lambda1, bounds_lambda2]
-            res_opt = minimize(
-                _cost,
-                x0=np.array([l1_init, l2_init]),
-                bounds=bounds,
-                method="L-BFGS-B",
-                options={"maxiter": 100, "ftol": 1e-7},
+            res_opt = min(
+                (
+                    minimize(
+                        _cost,
+                        x0=np.array(start),
+                        bounds=bounds,
+                        method="L-BFGS-B",
+                        options={"maxiter": 100, "ftol": 1e-7},
+                    )
+                    for start in ((l1_init, l2_init), grid_start)
+                ),
+                key=lambda res: res.fun,
             )
             best_l1, best_l2 = float(res_opt.x[0]), float(res_opt.x[1])
             k_params = 6  # 4 betas + 2 lambdas

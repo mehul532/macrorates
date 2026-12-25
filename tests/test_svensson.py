@@ -7,6 +7,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from src.curve.canonical import CANONICAL_TENORS
+from src.curve.nelson_siegel import StaticNelsonSiegel
 from src.curve.svensson import SvenssonCurve, svensson_loadings, compute_aic_bic
 from src.strategy.signals import compute_svensson_factor_signals
 
@@ -66,6 +68,16 @@ def test_aic_bic_computation_and_loocv(sample_maturities):
     assert fit.loocv_rmse > 0.0
     # Out-of-sample LOOCV error should be greater than or equal to in-sample RMSE
     assert fit.loocv_rmse >= fit.rmse * 0.8
+
+
+def test_svensson_never_fits_worse_than_the_model_it_contains():
+    """Nelson-Siegel is Svensson with beta3 = 0, so a worse Svensson fit means the optimiser stopped early."""
+    df = pd.read_parquet("data/processed/yield_panel.parquet")
+    df = df[df["date"] >= "2006-02-09"].dropna().iloc[::50]
+    ns = StaticNelsonSiegel().fit_panel(df, CANONICAL_TENORS, optimize_lambda=True)
+    sv = SvenssonCurve().fit_panel(df, CANONICAL_TENORS)
+    assert len(ns) == len(sv) > 100
+    assert (sv["sv_rmse"].values <= ns["rmse"].values + 1e-6).all()
 
 
 def test_svensson_panel_fit_execution():
