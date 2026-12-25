@@ -358,6 +358,36 @@ def test_gate_verdict_not_evaluable_on_development_evidence():
     assert len(manifest_data["fold_manifests"]) == 2
 
 
+@pytest.mark.parametrize(
+    "days, releases, active_days, vintages, passes",
+    [
+        (252, 20, 10, True, True),
+        (251, 20, 10, True, False),
+        (252, 19, 10, True, False),
+        (252, 20, 9, True, False),
+        (252, 20, 10, False, False),
+        (210, 46, 10, False, False),
+    ],
+)
+def test_gate_enforces_every_predeclared_minimum(days, releases, active_days, vintages, passes):
+    """The gate may only pass when each minimum it declares is met, not merely when the sample is non-empty."""
+    coverage = pd.DataFrame([{
+        "Independent Releases": releases,
+        "Active Event Days": active_days,
+        "Nonzero Overlay Days": active_days,
+    }])
+    gate = PointInTimeEvaluationGate.evaluate_holdout_readiness(
+        fold_coverage_df=coverage,
+        total_test_events=releases,
+        total_eval_days=days,
+        macro_coverage_end="2026-04-10",
+        **({"consensus_vintages_verified": True} if vintages else {}),
+    )
+    assert (gate["gate_verdict"] == GateVerdict.EVALUABLE_PASS.value) is passes
+    assert gate["is_evaluable"] is passes
+    assert bool(gate["missing_data_reasons"]) is not passes
+
+
 def test_forecast_accuracy_vs_trading_separation_and_copied_dns():
     """
     Separation of Concerns:

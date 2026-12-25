@@ -330,20 +330,21 @@ class PointInTimeEvaluationGate:
         total_test_events: int,
         total_eval_days: int,
         macro_coverage_end: str,
+        consensus_vintages_verified: bool = False,
     ) -> Dict[str, Any]:
         """
         Evaluate holdout readiness against formal predeclared criteria.
         
         If an event-covered, genuinely untouched holdout is unavailable:
         returns NOT_EVALUABLE with exact missing data and sample requirements.
+        Every predeclared minimum must be met; a single missing-data reason bars the pass.
         DOES NOT REPORT A MACRO-ALPHA VERDICT.
         """
         total_releases = int(fold_coverage_df["Independent Releases"].sum()) if not fold_coverage_df.empty else 0
         total_active_days = int(fold_coverage_df["Active Event Days"].sum()) if not fold_coverage_df.empty else 0
         total_nonzero_days = int(fold_coverage_df["Nonzero Overlay Days"].sum()) if not fold_coverage_df.empty else 0
-
-        # Current quick run criteria
-        is_development_sample = total_eval_days <= 100 or total_releases == 0
+        min_releases = cls.MINIMUM_PREDECLARED_SAMPLE_REQUIREMENTS["min_independent_releases"]
+        min_active_days = cls.MINIMUM_PREDECLARED_SAMPLE_REQUIREMENTS["min_active_event_days"]
 
         missing_data_reasons = []
         if total_releases == 0:
@@ -351,21 +352,30 @@ class PointInTimeEvaluationGate:
                 f"Macro announcement dataset coverage ends on {macro_coverage_end}; "
                 f"0 macro events occurred in the evaluated test window."
             )
+        elif total_releases < min_releases:
+            missing_data_reasons.append(
+                f"Independent releases ({total_releases}) are fewer than the predeclared minimum of {min_releases}."
+            )
         if total_active_days == 0:
             missing_data_reasons.append(
                 "Zero active macro decision days occurred in the evaluated holdout."
+            )
+        elif total_active_days < min_active_days:
+            missing_data_reasons.append(
+                f"Active event days ({total_active_days}) are fewer than the predeclared minimum of {min_active_days}."
             )
         if total_eval_days < cls.MINIMUM_PREDECLARED_SAMPLE_REQUIREMENTS["min_holdout_trading_days"]:
             missing_data_reasons.append(
                 f"Evaluated sample size ({total_eval_days} days) is less than the predeclared "
                 f"minimum holdout requirement of {cls.MINIMUM_PREDECLARED_SAMPLE_REQUIREMENTS['min_holdout_trading_days']} trading days."
             )
-        missing_data_reasons.append(
-            "Contemporaneous consensus survey vintages timestamped strictly prior to release "
-            "are not available across all target indicators."
-        )
+        if not consensus_vintages_verified:
+            missing_data_reasons.append(
+                "Contemporaneous consensus survey vintages timestamped strictly prior to release "
+                "are not available across all target indicators."
+            )
 
-        if is_development_sample or total_releases == 0 or total_nonzero_days == 0:
+        if missing_data_reasons:
             verdict = GateVerdict.NOT_EVALUABLE
             tier = EvaluationTier.DEVELOPMENT_EVIDENCE
             alpha_verdict = None  # Strictly barred from claiming macro alpha
