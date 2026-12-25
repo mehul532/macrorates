@@ -70,9 +70,10 @@ def test_filter_smoother_and_likelihood_match_the_joint_gaussian():
 
 
 def test_release_above_consensus_is_a_positive_surprise():
-    raw, z, _ = SurpriseEngine.compute_announcement_surprise(pd.DataFrame({"actual": [0.5, 0.1], "forecast": [0.3, 0.2]}))
-    assert raw.tolist() == pytest.approx([0.2, -0.1])
-    assert z[0] > 0 > z[1]
+    releases = pd.DataFrame({"actual": [0.5, 0.1, 0.4], "forecast": [0.3, 0.2, 0.1]})
+    raw, z, _ = SurpriseEngine.compute_announcement_surprise(releases)
+    assert raw.tolist() == pytest.approx([0.2, -0.1, 0.3])
+    assert z[2] > 0 > z[1]
 
 
 def test_model_forecast_ignores_the_release_it_predicts():

@@ -16,6 +16,7 @@ Implements:
    for horizons h in {0, 1, 2, 5, 10} with strictly lagged controls X_{t-1}.
 """
 
+import argparse
 from dataclasses import dataclass
 import json
 import logging
@@ -170,7 +171,7 @@ class SurpriseEngine:
         min_observations: int = 12,
         ddof: int = 1,
         use_lagged_expanding_scale: bool = True,
-        prior_sigma: float = 1.0,
+        prior_sigma: Optional[float] = None,
     ) -> Tuple[pd.Series, pd.Series, float]:
         """
         Compute standardized announcement surprise.
@@ -181,7 +182,8 @@ class SurpriseEngine:
         - If use_lagged_expanding_scale=True, scale sigma_i is computed strictly on prior
           observations {s_0, ..., s_{i-1}} with ddof=1.
           Warmup repair: no earlier surprise uses later releases; prior to min_observations
-          prior_sigma is used without looking ahead at future releases.
+          the root mean square of the earlier surprises is used. The very first release has
+          no history: it is scaled by prior_sigma if given and left missing otherwise.
         - Zero-variance protection: sigma_i clipped to minimum 1e-4.
         
         Returns:
@@ -200,7 +202,7 @@ class SurpriseEngine:
 
         std_surprise = pd.Series(np.nan, index=df.index, dtype=float)
         valid_history = []
-        current_sigma = float(prior_sigma) if prior_sigma > 1e-6 else 1.0
+        current_sigma = float(prior_sigma) if prior_sigma else np.nan
 
         for i in range(n):
             val = raw_surprise.iloc[i]
@@ -215,7 +217,7 @@ class SurpriseEngine:
                     current_sigma = s
 
             if not np.isnan(val):
-                std_surprise.iloc[i] = val / current_sigma
+                std_surprise.iloc[i] = val / current_sigma if val else 0.0  # zero at any scale
                 valid_history.append(val)
 
         return raw_surprise, std_surprise, current_sigma
@@ -229,7 +231,7 @@ class SurpriseEngine:
         min_history: int = 12,
         ddof: int = 1,
         use_lagged_expanding_scale: bool = True,
-        prior_sigma: float = 1.0,
+        prior_sigma: Optional[float] = None,
     ) -> Tuple[pd.Series, pd.Series, float]:
         """
         Compute out-of-sample model innovation using STRICTLY data through t-1,
@@ -279,7 +281,7 @@ class SurpriseEngine:
 
         std_errors = pd.Series(np.nan, index=df.index, dtype=float)
         valid_innov_history = []
-        current_sigma = float(prior_sigma) if prior_sigma > 1e-6 else 1.0
+        current_sigma = float(prior_sigma) if prior_sigma else np.nan
 
         for i in range(n):
             err = raw_errors.iloc[i]
@@ -293,7 +295,7 @@ class SurpriseEngine:
                 if s > 1e-6 and not np.isnan(s):
                     current_sigma = s
             if not np.isnan(err):
-                std_errors.iloc[i] = err / current_sigma
+                std_errors.iloc[i] = err / current_sigma if err else 0.0
                 valid_innov_history.append(err)
 
         return raw_errors, std_errors, current_sigma
@@ -301,10 +303,16 @@ class SurpriseEngine:
     def build_unified_surprises_panel(
         self,
         series_frames: Dict[str, pd.DataFrame],
+        point_in_time_scale: bool = False,
     ) -> Tuple[pd.DataFrame, DatasetMetadata]:
         """
         Process all macro series and build audited, gap-checked panel.
         Ensures strict separation of surprise_ann and surprise_model.
+
+        By default each series is divided by one constant, its full-sample standard deviation,
+        as in the event-study literature. A constant changes the unit of a coefficient and not
+        its t-statistic, and it cancels out in the walk-forward folds, which estimate their own
+        betas on past releases. Set point_in_time_scale=True for sizes known on the day.
         """
         all_records = []
         series_names = list(series_frames.keys())
@@ -315,9 +323,11 @@ class SurpriseEngine:
             spec = MACRO_SERIES_SPECS.get(indicator, {})
             model_type = spec.get("model_type", "ar1")
 
-            raw_ann, std_ann, sigma_ann = self.compute_announcement_surprise(df_clean)
+            raw_ann, std_ann, sigma_ann = self.compute_announcement_surprise(
+                df_clean, use_lagged_expanding_scale=point_in_time_scale
+            )
             raw_mod, std_mod, sigma_mod = self.compute_model_surprise(
-                df_clean, model_type=model_type
+                df_clean, model_type=model_type, use_lagged_expanding_scale=point_in_time_scale
             )
 
             df_clean["indicator"] = indicator
@@ -356,7 +366,8 @@ class SurpriseEngine:
             missingness_report=missingness_report,
             transformation=(
                 "Two strictly separated surprise series: S_ann_t = (Actual - Consensus)/sigma(ann) "
-                "and S_model_t = (Actual - ActualHat_{t|t-1})/sigma(e) fitted with strictly zero lookahead."
+                "and S_model_t = (Actual - ActualHat_{t|t-1})/sigma(e). Each prediction uses earlier releases only; "
+                + ("each sigma does too." if point_in_time_scale else "each sigma is one full-sample constant.")
             ),
             extra={"series_specs": MACRO_SERIES_SPECS},
         )
@@ -789,16 +800,34 @@ class CausalMacroResponseEstimator:
         ])
 
 
-def run_pipeline() -> Tuple[pd.DataFrame, DatasetMetadata]:
-    """Execute full ingestion, surprise generation, and export."""
-    ingestor = RealTimeMacroIngestor()
-    series_frames = ingestor.load_raw_consensus_events()
+PANEL_PATH = Path("data/processed/macro_surprises.parquet")
+
+
+def releases_from_panel(panel: pd.DataFrame) -> Dict[str, pd.DataFrame]:
+    """Recover each series' releases (actual, forecast, previous) from a saved panel."""
+    columns = ["timestamp", "actual", "forecast", "previous", "unit", "date"]
+    return {name: panel.loc[panel["indicator"] == name, columns].copy() for name in MACRO_SERIES_SPECS}
+
+
+def run_pipeline(from_panel: bool = False) -> Tuple[pd.DataFrame, DatasetMetadata]:
+    """
+    Execute full ingestion, surprise generation, and export.
+
+    With from_panel=True the releases come from the committed panel, so the surprises can be
+    recomputed without the survey file, which is not redistributed.
+    """
+    if from_panel:
+        series_frames = releases_from_panel(pd.read_parquet(PANEL_PATH))
+    else:
+        series_frames = RealTimeMacroIngestor().load_raw_consensus_events()
 
     engine = SurpriseEngine()
     panel_df, metadata = engine.build_unified_surprises_panel(series_frames)
 
-    out_parquet = Path("data/processed/macro_surprises.parquet")
+    out_parquet = PANEL_PATH
     out_meta = Path("data/processed/macro_surprises.metadata.json")
+    if from_panel:  # recomputed, not downloaded again
+        metadata.retrieval_timestamp = json.loads(out_meta.read_text())["retrieval_timestamp"]
 
     panel_df.to_parquet(out_parquet, index=False)
     metadata.save_json(out_meta)
@@ -809,4 +838,10 @@ def run_pipeline() -> Tuple[pd.DataFrame, DatasetMetadata]:
 
 
 if __name__ == "__main__":
-    run_pipeline()
+    parser = argparse.ArgumentParser(description="Build the macro surprise panel")
+    parser.add_argument(
+        "--from-panel",
+        action="store_true",
+        help="recompute the surprises from the releases in the committed panel",
+    )
+    run_pipeline(from_panel=parser.parse_args().from_panel)
