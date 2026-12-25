@@ -1427,7 +1427,7 @@ class WalkForwardHarness:
                     consensus=float(a_ev["forecast"]) if a_ev.get("forecast") is not None and not pd.isna(a_ev.get("forecast")) else None,
                     consensus_vintage=str(a_ev.get("consensus_vintage")) if a_ev.get("consensus_vintage") is not None else None,
                     surprise=float(a_ev["surprise"]) if a_ev.get("surprise") is not None and not pd.isna(a_ev.get("surprise")) else None,
-                    surprise_scale_used=float(train_spread_std),
+                    spread_change_std=float(train_spread_std),
                     verification_status=ev_status.value,
                     assigned_origin_date=str(a_ev["assigned_orig_dt"].date()),
                     decision_cutoff_nyc=str(a_ev["decision_cutoff_nyc"]),

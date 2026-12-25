@@ -255,12 +255,13 @@ def main(quick: bool = False, plot_shap: bool = True):
         print("\nQuick mode: the published reports are left as they are.")
         return
 
-    # Export extended scorecard to JSON
+    # Export extended scorecard to JSON. The manifest has a file of its own, and fold_breakdown lists every event
     scorecard_path = Path("reports/extended_walk_forward_metrics_scorecard.json")
+    events = {key: value for key, value in run_meta["macro_event_audit"].items() if key != "applied_event_records"}
     scorecard_payload = {
-        # the manifest has a file of its own; its hash ties the two together
         "metadata": {
             **{key: value for key, value in run_meta.items() if key != "point_in_time_manifest"},
+            "macro_event_audit": events,
             "manifest_sha256": run_meta["point_in_time_manifest"]["manifest_sha256"],
         },
         "models": common_sample_table.to_dict(orient="index"),

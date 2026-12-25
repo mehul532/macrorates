@@ -100,7 +100,7 @@ class MacroEventTrace:
     consensus: Optional[float]
     consensus_vintage: Optional[str]
     surprise: Optional[float]
-    surprise_scale_used: float
+    spread_change_std: float  # daily, in percent, over the training window; it scales the signal, not the surprise
     verification_status: str
     assigned_origin_date: str
     decision_cutoff_nyc: str
