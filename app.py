@@ -132,24 +132,24 @@ ICONIC_PRESETS = {
     "June 15, 2022: Fed 75bp Shock Hike (Hawkish)": {
         "indicator": "FOMC",
         "date": "2022-06-15",
-        "label": "FOMC Shock 75bp Hike (+5.98σ) -> Bear Flattening",
+        "label": "75bp vs 50bp survey (+5.98σ) -> yields fell, 2s10s +9 bp",
     },
     "May 12, 2021: CPI Inflation Breakout (+4.58σ)": {
         "indicator": "CPI",
         "date": "2021-05-12",
-        "label": "CPI Surge 4.2% vs 3.6% -> Belly Cheapening",
+        "label": "CPI 4.2% vs 3.6% -> 5Y +7 bp, 2s10s +5 bp",
     },
     "September 18, 2024: Fed 50bp Jumbo Rate Cut": {
         "indicator": "FOMC",
         "date": "2024-09-18",
-        "label": "FOMC Jumbo Cut 50bp (-5.98σ) -> Bull Steepening",
+        "label": "50bp vs 25bp survey (-5.98σ) -> bills fell, 2s10s +3 bp",
     },
     "June 5, 2020: Post-Lockdown Jobs Rebound (+14.2σ)": {
         "indicator": "NFP",
         "date": "2020-06-05",
         "label": "Nonfarm Payrolls +2.5M vs -8.0M expected",
     },
-    "November 10, 2022: Downside CPI Surprise (-1.2σ)": {
+    "November 10, 2022: Downside CPI Surprise (-2.29σ)": {
         "indicator": "CPI",
         "date": "2022-11-10",
         "label": "Cooler CPI 7.7% vs 8.0% -> Massive Yield Plunge",

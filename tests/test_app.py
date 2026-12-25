@@ -2,6 +2,7 @@
 Unit tests for Streamlit App (app.py) data loading, curve smoothing, and event logic.
 """
 
+import re
 from pathlib import Path
 
 import numpy as np
@@ -52,6 +53,15 @@ def test_iconic_presets_exist_in_data():
     for preset_name, info in ICONIC_PRESETS.items():
         sub = macro_df[(macro_df["indicator"] == info["indicator"]) & (macro_df["date_str"] == info["date"])]
         assert len(sub) > 0, f"Preset {preset_name} date {info['date']} not found in data!"
+
+
+def test_preset_names_quote_the_surprise_in_the_data():
+    """A sigma written into a preset's name or label must be the one in the committed panel."""
+    _, _, macro_df = load_app_data()
+    for name, info in ICONIC_PRESETS.items():
+        row = macro_df[(macro_df["indicator"] == info["indicator"]) & (macro_df["date"] == info["date"])].iloc[0]
+        for quoted in re.findall(r"([+-]\d+\.\d+)σ", name + info["label"]):
+            assert float(quoted) == pytest.approx(row["surprise_ann"], abs=0.05), name
 
 
 def test_event_trade_dv01_neutrality():
