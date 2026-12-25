@@ -163,3 +163,21 @@ def test_september_2019_repo_crisis_behavior():
     ep_metrics = analyzer.extract_stress_episode_metrics(df_basis, "sep_2019_repo_crisis")
     assert ep_metrics["peak_repo_rate_pct"] == 5.25
     assert ep_metrics["peak_basis_gap_bp"] < -200.0  # deeply negative spread
+
+
+def test_repo_rate_download_verifies_the_server_certificate(monkeypatch):
+    """The New York Fed request must not switch TLS checks off."""
+    import ssl
+    import urllib.request
+
+    contexts = []
+
+    def offline(request, context=None, timeout=None):
+        contexts.append(context)
+        raise OSError("offline")
+
+    monkeypatch.setattr(urllib.request, "urlopen", offline)
+    with pytest.raises(OSError):
+        RepoRatesIngestor().fetch_nyfed_rates()
+    assert contexts
+    assert all(c is None or (c.verify_mode == ssl.CERT_REQUIRED and c.check_hostname) for c in contexts)

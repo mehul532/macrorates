@@ -142,7 +142,7 @@ class RepoRatesIngestor:
 
     def fetch_nyfed_rates(self) -> pd.DataFrame:
         """Fetch historical SOFR, TGCR, and EFFR rates directly from the NY Fed Markets API."""
-        ctx = ssl._create_unverified_context()
+        ctx = ssl.create_default_context()
 
         def _fetch_endpoint(url: str) -> List[Dict[str, Any]]:
             req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
