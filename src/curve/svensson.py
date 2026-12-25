@@ -245,7 +245,7 @@ class SvenssonCurve:
 
         loocv_rmse = None
         if compute_loocv:
-            loocv_rmse = self.cross_validate_day(y, m, best_l1, best_l2)
+            loocv_rmse = self.cross_validate_day(y, m, best_l1, best_l2, refit_lambdas=optimize_lambdas)
 
         return SvenssonFit(
             date=date_label,
@@ -271,9 +271,13 @@ class SvenssonCurve:
         m: np.ndarray,
         lambda1: float,
         lambda2: float,
+        refit_lambdas: bool = True,
     ) -> float:
         """
         Compute Leave-One-Out Cross-Validation (LOOCV) RMSE for a single cross-section.
+
+        With refit_lambdas the decay parameters are re-estimated on each reduced curve, so that
+        the held-out tenor plays no part in its own prediction; otherwise they are held fixed.
         """
         n = len(y)
         sq_errs = []
@@ -281,6 +285,9 @@ class SvenssonCurve:
             mask = np.ones(n, dtype=bool)
             mask[i] = False
             y_train, m_train = y[mask], m[mask]
+            if refit_lambdas:
+                fold = self.fit_cross_section(y_train, m_train, optimize_lambdas=True)
+                lambda1, lambda2 = fold.lambda1, fold.lambda2
             X_train = svensson_loadings(m_train, lambda1, lambda2, is_scale=self.is_scale)
             beta, _, _, _ = np.linalg.lstsq(X_train, y_train, rcond=None)
 

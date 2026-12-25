@@ -80,6 +80,19 @@ def test_svensson_never_fits_worse_than_the_model_it_contains():
     assert (sv["sv_rmse"].values <= ns["rmse"].values + 1e-6).all()
 
 
+def test_loocv_chooses_decay_parameters_without_the_held_out_tenor(sample_maturities):
+    """The leave-one-out error must equal the one obtained by refitting everything on each reduced curve."""
+    y = np.array([5.30, 5.50, 5.44, 5.11, 4.33, 3.98, 3.70, 3.66, 3.61, 3.98, 3.84])
+    sv = SvenssonCurve()
+    errors = []
+    for i in range(len(y)):
+        fit = sv.fit_cross_section(np.delete(y, i), np.delete(sample_maturities, i))
+        curve = svensson_loadings(sample_maturities[[i]], fit.lambda1, fit.lambda2, is_scale=True)
+        errors.append(y[i] - (curve @ [fit.beta0, fit.beta1, fit.beta2, fit.beta3])[0])
+    loocv = sv.fit_cross_section(y, sample_maturities, compute_loocv=True).loocv_rmse
+    assert loocv == pytest.approx(np.sqrt(np.mean(np.square(errors))), rel=1e-6)
+
+
 def test_svensson_panel_fit_execution():
     """Verify daily panel fitting on sample historical yield data."""
     yield_path = Path("data/processed/yield_panel.parquet")
