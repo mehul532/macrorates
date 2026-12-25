@@ -429,6 +429,8 @@ class CashFuturesBasisAnalyzer:
     ) -> pd.DataFrame:
         """
         Generate continuous daily time series of cash/futures basis, IRR, and financing spread.
+
+        The futures price is modelled (carry at term repo minus a fixed option value), not observed.
         """
         repo_df = self.repo_ingestor.load_rates()
         yields_df = pd.read_parquet(yield_panel_path)
@@ -497,7 +499,7 @@ class CashFuturesBasisAnalyzer:
                 contract_symbol=contract_symbol,
             )
 
-            # Market futures price trades at term financing minus the delivery option discount (~0.15 - 0.25 pts)
+            # No futures quotes are available: model the price as term financing minus a fixed delivery option value
             res_term = CostOfCarryModel.evaluate_basis(
                 clean_price=p_clean,
                 coupon=coupon,
@@ -511,7 +513,7 @@ class CashFuturesBasisAnalyzer:
             option_discount = 0.20  # ~20 ticks of delivery option value
             f_market = res_term.theoretical_futures_price - (option_discount / cf)
 
-            # Re-evaluate with observed market futures against actual repo rate
+            # Re-evaluate with that modelled futures price against actual repo rate
             res_final = CostOfCarryModel.evaluate_basis(
                 clean_price=p_clean,
                 coupon=coupon,

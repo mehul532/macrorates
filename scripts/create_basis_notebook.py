@@ -11,6 +11,8 @@ cells = []
 # Cell 0: Header
 cells.append(nbf.v4.new_markdown_cell("""# Milestone 11: Treasury Cash/Futures Basis, Cost-of-Carry Pricing, and Implied Repo Rate (IRR)
 
+> **Read this first.** No futures prices are used here. The "market" futures price is the model's own price at a smoothed repo rate minus a fixed 0.20 points of delivery-option value (`src/futures/basis.py`). The basis gap and net basis below follow from those assumptions and from the repo rate; they do not show how real futures traded, in September 2019 or on any other day.
+
 ### Systematic Yield Curve Analytics, Financing Carry, and Repo Market Stress
 
 **Author**: MacroRates Research Team  
