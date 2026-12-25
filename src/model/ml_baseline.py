@@ -508,8 +508,8 @@ class GradientBoostedFactorForecaster:
             explainer = shap.TreeExplainer(model)
             shap_vals = explainer.shap_values(X_eval)
 
-            # Compute mean absolute SHAP value per feature
-            mean_abs_shap = np.abs(shap_vals).mean(axis=0)
+            # Mean absolute SHAP value per feature, in bp (the targets are in percent)
+            mean_abs_shap = np.abs(shap_vals).mean(axis=0) * 100.0
             imp_series = pd.Series(mean_abs_shap, index=self.feature_names_).sort_values(ascending=False)
 
             shap_results[target_col] = {
