@@ -13,6 +13,12 @@ import pytest
 
 from src.backtest.walk_forward import WalkForwardConfig, WalkForwardHarness
 from src.curve.nelson_siegel import nelson_siegel_loadings
+from src.futures.futures_analytics import (
+    TREASURY_FUTURES_SPECS,
+    DeliverableBond,
+    calculate_contract_dv01_and_duration,
+    calculate_conversion_factor,
+)
 from src.macro.macro_surprises import MacroRegressionEngine, SurpriseEngine
 from src.model.ml_baseline import FactorFeatureEngineer
 from src.state_space.state_space import KalmanFilterSmoother
@@ -188,3 +194,19 @@ def test_forecasts_ignore_later_quotes_in_the_same_test_window():
     a, b = forecasts_before_the_cut(yields), forecasts_before_the_cut(later)
     assert {"Random_Walk", "PCA_VAR", "Static_NS", "DNS_Kalman"} <= set(a.dropna().index.get_level_values("model_id"))
     pd.testing.assert_series_equal(a, b, check_exact=False, rtol=0, atol=1e-12)
+
+
+def test_conversion_factor_between_quarters_by_hand():
+    # CME formula for a 6% note with 10 years 3 months left: 1.03**-0.5 * 1.03 - 0.03 / 2
+    assert calculate_conversion_factor(0.06, "2034-06-01", "2024-03-01", "ZN") == round(1.03**0.5 - 0.015, 4)
+    # ZN rounds 10 years 5 months down to 10 years 3 months
+    down = [calculate_conversion_factor(0.04, maturity, "2024-03-01", "ZN") for maturity in ("2034-06-01", "2034-08-01")]
+    assert down[0] == down[1]
+
+
+def test_contract_dv01_is_the_bond_dv01_divided_by_its_conversion_factor():
+    note = DeliverableBond("TEST", 0.04, "2034-05-15", 98.0, 0.0425)
+    spec = TREASURY_FUTURES_SPECS["ZN"]
+    own, _ = calculate_contract_dv01_and_duration(note, 1.0, spec, as_of_date="2024-06-01")
+    per_contract, _ = calculate_contract_dv01_and_duration(note, 0.8, spec, as_of_date="2024-06-01")
+    assert per_contract == pytest.approx(own / 0.8, abs=2e-3)
