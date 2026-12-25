@@ -1,4 +1,7 @@
 {
+  "_audit_status": "INVALIDATED_PENDING_REGENERATION",
+  "_audit_reason": "Computed before commit e93721b, which reversed the sign of the DNS slope signal and took collateral interest out of the Sharpe ratio. The current code gives negative Sharpe ratios for all four DNS strategies. To regenerate, run notebooks/04_systematic_relative_value_backtest.ipynb.",
+  "_audit_timestamp": "2026-12-24T12:00:00Z",
   "2s10s_Cash_Baseline": {
     "Total Return (%)": 42.95,
     "CAGR (%)": 1.76,

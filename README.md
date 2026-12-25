@@ -20,7 +20,7 @@ Each figure below comes from a committed report in [`reports/`](reports/). The s
 | Do macro surprises move the curve? | A one-standard-deviation CPI surprise moves the level factor by 1.17 bp on release day (HAC t = 3.3, 165 releases). One standard deviation is 0.13 percentage points of monthly CPI, measured over the full sample. [`macro_summary_metrics.json`](reports/macro_summary_metrics.json) |
 | Does the macro overlay add trading value? | Not evaluable yet. The point-in-time gate requires at least 252 untouched trading days and 20 releases; the latest run had 57 days and no releases, and in that window the overlay's P&L exactly matched a 60%-exposure control. [`ml_baseline_verdict.md`](reports/ml_baseline_verdict.md) |
 
-An earlier walk-forward scorecard was withdrawn after an audit found artificial error multipliers; it is kept only as a file stamped `INVALIDATED` for the audit trail. The intraday futures study runs on a synthetic jump-diffusion generator rather than exchange data, so it tests the pipeline, not the market ([`intraday_verdict.md`](reports/intraday_verdict.md)).
+An earlier walk-forward scorecard was withdrawn after an audit found artificial error multipliers, and the relative-value scorecard of notebook 04 was computed before a signal-sign repair. Both, and the five figures drawn from them, are kept only as files stamped `INVALIDATED` for the audit trail. The intraday futures study runs on a synthetic jump-diffusion generator rather than exchange data, so it tests the pipeline, not the market ([`intraday_verdict.md`](reports/intraday_verdict.md)).
 
 ---
 

@@ -21,6 +21,8 @@ def create_notebook():
     # Markdown: Title and Introduction
     cells.append(nbf.v4.new_markdown_cell("""# MacroRates: Systematic Treasury Relative-Value Backtest Engine
 
+> **Withdrawn results.** The scorecard, figures and conclusions in this notebook were computed before commit `e93721b`, which reversed the sign of the DNS slope signal and took collateral interest out of the Sharpe ratio. With the current code all four DNS strategies have a negative Sharpe ratio. Run the notebook again before quoting anything from it.
+
 ### Milestone 6: DV01-Neutral 2s10s Curve Spreads, 2s5s10s Butterflies, and V1 Cost Model
 
 **Research Focus**:
@@ -254,6 +256,8 @@ print(f"Saved scorecard JSON: {scorecard_path}")
     # Markdown: Section 5 - Verdict & Empirical Scorecard
     cells.append(nbf.v4.new_markdown_cell("""---
 ## 5. Empirical Scorecard & Research Verdict
+
+> **Withdrawn results.** The scorecard, figures and conclusions in this notebook were computed before commit `e93721b`, which reversed the sign of the DNS slope signal and took collateral interest out of the Sharpe ratio. With the current code all four DNS strategies have a negative Sharpe ratio. Run the notebook again before quoting anything from it.
 
 ### Baseline Comparison & Empirical Honesty:
 1. **Level Risk Neutrality Confirmed**: The empirical factor regression demonstrates that the Level beta ($\beta_L$) has a $t$-statistic well below 2.0 ($p > 0.10$), proving that the DV01-neutral weighting successfully strips outright yield-level risk from the portfolio.

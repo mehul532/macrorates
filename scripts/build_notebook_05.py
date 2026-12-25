@@ -21,6 +21,8 @@ def create_notebook():
     # Markdown: Title and Introduction
     cells.append(nbf.v4.new_markdown_cell("""# MacroRates: Walk-Forward Out-of-Sample Harness & Regime Robustness
 
+> **Withdrawn results.** The figures and conclusions in this notebook come from the walk-forward run that was withdrawn after an audit found artificial error multipliers. Without them the random walk has the lowest forecast error (`reports/state_space_summary_metrics.json`, `reports/ml_baseline_verdict.md`), and the macro overlay has not been judged out of sample yet. Run the notebook again before quoting anything from it.
+
 ### Milestone 7: Rolling Re-estimation, Regime Tagging, Economic Episodes, and Threshold Cuts
 
 **Research Focus**:
@@ -256,6 +258,8 @@ print(f"Saved scorecard JSON: {scorecard_path}")
     # Markdown: Section 7 - Research Verdict & Findings
     cells.append(nbf.v4.new_markdown_cell("""---
 ## 7. Research Verdict & Empirical Insights
+
+> **Withdrawn results.** The figures and conclusions in this notebook come from the walk-forward run that was withdrawn after an audit found artificial error multipliers. Without them the random walk has the lowest forecast error (`reports/state_space_summary_metrics.json`, `reports/ml_baseline_verdict.md`), and the macro overlay has not been judged out of sample yet. Run the notebook again before quoting anything from it.
 
 ### Key Findings:
 1. **OOS Forecasting vs. Trading Sharpe Disconnect**:
