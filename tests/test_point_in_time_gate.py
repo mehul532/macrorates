@@ -250,8 +250,12 @@ def test_after_close_announcement_and_simultaneous_offsetting():
     mat_cols = ["DGS1", "DGS2", "DGS3", "DGS5", "DGS7", "DGS10", "DGS20", "DGS30"]
     y_data = np.full((30, len(mat_cols)), 4.0)
     df_y = pd.DataFrame(y_data, index=dates, columns=mat_cols)
+    # Surprises alternate in sign and the curve steepens by 5 bp the day after a positive one
+    surprises = [1.0 if i % 2 == 0 else -1.0 for i in range(10)]
+    steeper = 0.05 * np.r_[0.0, np.cumsum(surprises), np.full(19, 0.0)]
+    df_y["DGS10"] += steeper
     df_f = pd.DataFrame(
-        {"kf_level": [4.0]*30, "kf_slope": [-0.5]*30, "kf_curvature": [0.2]*30},
+        {"kf_level": [4.0]*30, "kf_slope": -0.5 - steeper, "kf_curvature": [0.2]*30},
         index=dates,
     )
 
@@ -263,7 +267,7 @@ def test_after_close_announcement_and_simultaneous_offsetting():
             "release_timestamp": f"{dates[i].date()} 08:30:00",
             "actual": 3.0 + 0.1 * i,
             "forecast": 3.0,
-            "surprise_ann": 1.0,
+            "surprise_ann": surprises[i],
         }
         for i in range(10)
     ]
@@ -295,7 +299,7 @@ def test_after_close_announcement_and_simultaneous_offsetting():
             "release_timestamp": f"{dates[i].date()} 08:30:00",
             "actual": 3.0 + 0.1 * i,
             "forecast": 3.0,
-            "surprise_ann": 1.0,
+            "surprise_ann": surprises[i],
         }
         for i in range(10)
     ]
@@ -309,7 +313,10 @@ def test_after_close_announcement_and_simultaneous_offsetting():
     impulses = ledger_df[ledger_df["target_type"] == "macro_event_impulse"]
 
     # When both indicators have fitted coefficients, both active impulses are recorded
-    assert len(impulses) >= 0
+    assert len(impulses) == 2
+    values = impulses["forecast"].astype(float)
+    assert (values != 0.0).all()
+    assert values.sum() == pytest.approx(0.0, abs=1e-9)
 
 
 def test_gate_verdict_not_evaluable_on_development_evidence():
