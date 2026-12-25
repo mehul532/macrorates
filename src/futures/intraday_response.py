@@ -794,11 +794,9 @@ class FrontloadingVsDriftAnalyzer:
         frontloaded_ratio = float(np.mean([1.0 if s >= 0.70 else 0.0 for s in shares_5m]))
 
         conclusion = (
-            "Empirical findings confirm strong front-loading: on average, "
-            f"{np.mean(shares_5m)*100:.1f}% of the full daily implied yield move "
-            "occurs within the first 5 minutes of release. Over 70% of the daily move "
-            f"is achieved in {frontloaded_ratio*100:.1f}% of high-profile events. "
-            "Post-5m trading is characterized by volatility decay and modest drift."
+            f"On average, {np.mean(shares_5m)*100:.1f}% of the full daily implied yield move "
+            f"comes within 5 minutes of the release. {frontloaded_ratio*100:.1f}% of the events "
+            "complete at least 70% of the daily move by then."
         )
 
         return {
