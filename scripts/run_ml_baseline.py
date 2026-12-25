@@ -13,7 +13,6 @@ from __future__ import annotations
 import argparse
 import logging
 import os
-import shutil
 import sys
 from pathlib import Path
 from typing import Any, Dict, Optional
@@ -41,7 +40,6 @@ logger = logging.getLogger("ml_baseline")
 FIGURES_DIR = Path("reports/figures")
 MANIFEST_PATH = "reports/point_in_time_manifest.json"
 FIGURES_DIR.mkdir(parents=True, exist_ok=True)
-ARTIFACT_DIR = Path(os.environ.get("ANTIGRAVITY_ARTIFACT_DIR", "reports/figures"))
 
 
 def set_plot_style():
@@ -104,8 +102,6 @@ def generate_shap_plots(shap_data: Dict[str, Any], feature_names: list[str]):
         plt.savefig(out_path, dpi=300, bbox_inches="tight")
         plt.close()
 
-        if ARTIFACT_DIR.resolve() != FIGURES_DIR.resolve() and ARTIFACT_DIR.exists():
-            shutil.copy(out_path, ARTIFACT_DIR / "gbm_shap_summary.png")
         logger.info("Saved %s.", out_path)
 
         # 2. Combined feature importance plot across all factors
@@ -131,8 +127,6 @@ def generate_shap_plots(shap_data: Dict[str, Any], feature_names: list[str]):
         plt.savefig(out_path2, dpi=300, bbox_inches="tight")
         plt.close()
 
-        if ARTIFACT_DIR.resolve() != FIGURES_DIR.resolve() and ARTIFACT_DIR.exists():
-            shutil.copy(out_path2, ARTIFACT_DIR / "gbm_feature_importance.png")
         logger.info("Saved %s.", out_path2)
 
     elif stype == "gini":
@@ -166,8 +160,6 @@ def generate_shap_plots(shap_data: Dict[str, Any], feature_names: list[str]):
         plt.savefig(out_path, dpi=300, bbox_inches="tight")
         plt.close()
 
-        if ARTIFACT_DIR.resolve() != FIGURES_DIR.resolve() and ARTIFACT_DIR.exists():
-            shutil.copy(out_path, ARTIFACT_DIR / "gbm_shap_summary.png")
         logger.info("Saved %s.", out_path)
     else:
         logger.warning("Feature attribution data unavailable; skipping attribution plots.")

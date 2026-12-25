@@ -24,7 +24,6 @@ logger = logging.getLogger("generate_figures")
 DEFAULT_MATURITIES = {k: v["maturity_years"] for k, v in CMT_SERIES_CONFIG.items()}
 FIGURES_DIR = Path("reports/figures")
 FIGURES_DIR.mkdir(parents=True, exist_ok=True)
-ARTIFACT_DIR = Path("/Users/Patron/.gemini/antigravity/brain/ee02f46c-fd5a-4ed8-84fa-d563ee75ce97")
 
 
 def generate_all():
@@ -210,13 +209,6 @@ def generate_all():
     fig.savefig(fig_path2, dpi=300)
     plt.close(fig)
     logger.info("Saved Figure 2 to %s", fig_path2)
-
-    # Copy to artifact directory
-    if ARTIFACT_DIR.exists():
-        import shutil
-        shutil.copy(fig_path1, ARTIFACT_DIR / fig_path1.name)
-        shutil.copy(fig_path2, ARTIFACT_DIR / fig_path2.name)
-        logger.info("Copied figures to artifact directory %s", ARTIFACT_DIR)
 
 
 if __name__ == "__main__":
