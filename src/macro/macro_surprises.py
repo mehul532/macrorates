@@ -23,9 +23,7 @@ import logging
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple, Union
 
-import matplotlib
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt
+from matplotlib.figure import Figure
 import numpy as np
 import pandas as pd
 import statsmodels.api as sm
@@ -556,7 +554,8 @@ def plot_cpi_impulse_response(
         "Curvature (Belly / Intermediate Dislocation)",
     ]
 
-    fig, axes = plt.subplots(1, 3, figsize=(18, 5.5), dpi=300)
+    fig = Figure(figsize=(18, 5.5), dpi=300)  # not pyplot, whose backend belongs to the caller
+    axes = fig.subplots(1, 3)
 
     for i, (factor, title) in enumerate(zip(factors, titles)):
         ax = axes[i]
@@ -623,15 +622,14 @@ def plot_cpi_impulse_response(
         if i == 0:
             ax.legend(loc="upper left", fontsize=8, framealpha=0.9)
 
-    plt.suptitle(
+    fig.suptitle(
         r"Jordà Local Projections: Term Structure Factor IRF to $+1\sigma$ CPI Surprise",
         fontsize=14,
         fontweight="bold",
         y=1.02,
     )
-    plt.tight_layout()
-    plt.savefig(out_path, dpi=300, bbox_inches="tight")
-    plt.close()
+    fig.tight_layout()
+    fig.savefig(out_path, dpi=300, bbox_inches="tight")
     logger.info("Saved standout IRF figure to %s", out_path)
     return out_path
 
