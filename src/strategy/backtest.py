@@ -225,8 +225,9 @@ class SyntheticDV01Backtest:
         d_pnl = pd.DataFrame(index=df_y.index)
         for sym, tenor in contract_tenor_map.items():
             if tenor in df_y.columns:
-                # dy in basis points
-                dy_bp = (df_y[tenor] - df_y[tenor].shift(1)) * 100.0
+                # dy in basis points since the last quoted day. The panel keeps market holidays as
+                # empty rows; differencing across them would drop the move from P&L.
+                dy_bp = df_y[tenor].dropna().diff().reindex(df_y.index) * 100.0
                 dv01 = dv01_dict.get(sym, DEFAULT_FUTURES_DV01.get(sym, 50.0))
                 # 1 bp rise in yield produces -DV01 dollar change per contract
                 d_pnl[f"dpnl_{sym}"] = -dv01 * dy_bp
