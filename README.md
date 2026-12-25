@@ -194,7 +194,7 @@ source .venv/bin/activate
 # Install the package with test dependencies
 pip install -e ".[dev]"
 
-# Run the test suite (155 tests; 4 skip unless the local data caches or PyMC are present)
+# Run the test suite (199 tests; 4 skip unless the local data caches or PyMC are present)
 pytest
 
 # Launch the interactive Streamlit Yield Curve Event Explorer
