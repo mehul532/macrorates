@@ -11,6 +11,8 @@ cells = []
 # Cell 0: Header
 cells.append(nbf.v4.new_markdown_cell("""# Milestone 10: Dynamic Factor Model (DFM) Macro Nowcast & Term Structure Propagation
 
+> **Read this first.** The Day 5 to Day 20 result is not a real-time result. The nowcast surprises come from Kalman-*smoothed* factors with loadings estimated on the whole sample, so every month uses later data, and each month is dated on its first day, weeks before its data came out (April 2020 is dated 2020-04-01; its payrolls were released on 2020-05-08). Treat the results as descriptive until they are recomputed from factors estimated on past data only and dated at release.
+
 ### Systematic Yield Curve Analytics & Real-Time Macro Information Flow
 
 **Author**: MacroRates Research Team  
