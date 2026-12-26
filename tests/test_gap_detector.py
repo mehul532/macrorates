@@ -5,7 +5,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from src.data.gap_detector import (
+from macrorates.data.gap_detector import (
     DateClassification,
     GapDetector,
     classify_date_observation,

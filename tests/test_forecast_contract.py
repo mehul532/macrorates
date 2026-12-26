@@ -13,14 +13,14 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from src.backtest.contracts import (
+from macrorates.backtest.contracts import (
     ForecastStatus,
     ExecutionTimingAssumption,
     ForecastRecord,
     DecisionContract,
     ForecastLedger,
 )
-from src.backtest.walk_forward import WalkForwardConfig, WalkForwardHarness
+from macrorates.backtest.walk_forward import WalkForwardConfig, WalkForwardHarness
 
 
 def test_unavailable_model_cannot_acquire_numeric_rmse():

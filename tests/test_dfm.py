@@ -10,7 +10,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from src.macro.dfm_nowcast import (
+from macrorates.macro.dfm_nowcast import (
     FREDMDLoader,
     DynamicFactorModelDGR,
     DFMNowcastSurprise,

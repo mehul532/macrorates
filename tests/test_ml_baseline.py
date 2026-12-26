@@ -14,13 +14,13 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from src.model.ml_baseline import (
+from macrorates.model.ml_baseline import (
     FactorFeatureEngineer,
     GBMForecasterConfig,
     GradientBoostedFactorForecaster,
     run_ml_factor_forecasting,
 )
-from src.backtest.walk_forward import WalkForwardConfig, WalkForwardHarness
+from macrorates.backtest.walk_forward import WalkForwardConfig, WalkForwardHarness
 
 
 def test_feature_engineer_no_leakage():
@@ -133,6 +133,9 @@ def test_shap_attribution():
             top_features = results[target]["mean_abs_shap"]
             assert len(top_features) == len(X.columns)
             assert top_features.iloc[0] > 0.0
+            # targets are in percent, the charts and the printout are in bp
+            in_percent = np.abs(results[target]["shap_values"]).mean(axis=0).max()
+            assert top_features.iloc[0] == pytest.approx(100.0 * in_percent)
 
 
 def test_walk_forward_with_gbm_integration():

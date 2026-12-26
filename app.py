@@ -19,14 +19,14 @@ import numpy as np
 import pandas as pd
 import streamlit as st
 
-from src.curve.nelson_siegel import StaticNelsonSiegel, nelson_siegel_loadings
-from src.strategy.portfolio import (
+from macrorates.curve.nelson_siegel import StaticNelsonSiegel, nelson_siegel_loadings
+from macrorates.strategy.portfolio import (
     allocate_2s10s_spread,
     allocate_2s5s10s_butterfly,
     DEFAULT_FUTURES_DV01,
 )
-from src.strategy.signals import MACRO_EVENT_BETAS
-from src.futures.futures_analytics import TREASURY_FUTURES_SPECS
+from macrorates.strategy.signals import MACRO_EVENT_BETAS
+from macrorates.futures.futures_analytics import TREASURY_FUTURES_SPECS
 
 # Page Configuration
 st.set_page_config(
@@ -112,6 +112,8 @@ def load_app_data():
     if "date" in yield_df.columns:
         yield_df["date"] = pd.to_datetime(yield_df["date"])
         yield_df = yield_df.sort_values("date").set_index("date")
+    # The panel keeps market holidays as empty rows; the app needs the previous *quoted* day
+    yield_df = yield_df.dropna(how="all")
 
     factor_df = pd.read_parquet(data_dir / "factor_panel.parquet")
     if "date" in factor_df.columns:
@@ -130,24 +132,24 @@ ICONIC_PRESETS = {
     "June 15, 2022: Fed 75bp Shock Hike (Hawkish)": {
         "indicator": "FOMC",
         "date": "2022-06-15",
-        "label": "FOMC Shock 75bp Hike (+5.98σ) -> Bear Flattening",
+        "label": "75bp vs 50bp survey (+5.98σ) -> yields fell, 2s10s +9 bp",
     },
     "May 12, 2021: CPI Inflation Breakout (+4.58σ)": {
         "indicator": "CPI",
         "date": "2021-05-12",
-        "label": "CPI Surge 4.2% vs 3.6% -> Belly Cheapening",
+        "label": "CPI 4.2% vs 3.6% -> 5Y +7 bp, 2s10s +5 bp",
     },
     "September 18, 2024: Fed 50bp Jumbo Rate Cut": {
         "indicator": "FOMC",
         "date": "2024-09-18",
-        "label": "FOMC Jumbo Cut 50bp (-5.98σ) -> Bull Steepening",
+        "label": "50bp vs 25bp survey (-5.98σ) -> bills fell, 2s10s +3 bp",
     },
     "June 5, 2020: Post-Lockdown Jobs Rebound (+14.2σ)": {
         "indicator": "NFP",
         "date": "2020-06-05",
         "label": "Nonfarm Payrolls +2.5M vs -8.0M expected",
     },
-    "November 10, 2022: Downside CPI Surprise (-1.2σ)": {
+    "November 10, 2022: Downside CPI Surprise (-2.29σ)": {
         "indicator": "CPI",
         "date": "2022-11-10",
         "label": "Cooler CPI 7.7% vs 8.0% -> Massive Yield Plunge",
@@ -166,6 +168,33 @@ def fit_smooth_curve(yields: np.ndarray, maturities: np.ndarray, dense_taus: np.
     fit = ns.fit_cross_section(yields, maturities)
     loadings = nelson_siegel_loadings(dense_taus, 0.7308)
     return fit.level + fit.slope * loadings[:, 1] + fit.curvature * loadings[:, 2]
+
+
+def closes_around_event(yield_df: pd.DataFrame, event_date: pd.Timestamp) -> Tuple[pd.Timestamp, pd.Timestamp]:
+    """Last close before the release and first close after it (the next open day for weekend and holiday releases)."""
+    idx = min(yield_df.index.searchsorted(event_date), len(yield_df) - 1)
+    return yield_df.index[max(0, idx - 1)], yield_df.index[idx]
+
+
+def describe_curve_move(d_level: float, d_slope: float, d_curvature: float) -> str:
+    """
+    Name the curve move from Nelson-Siegel factor changes.
+
+    The slope factor loads on the short end (y(0) - y(inf) = S), so a rise in S is a flattening
+    and a fall in S a steepening.
+    """
+    if abs(d_slope) > abs(d_curvature):
+        direction = "Bear" if d_level > 0 else "Bull"
+        return f"{direction} Flattening" if d_slope > 0 else f"{direction} Steepening"
+    return "Belly Cheapening (2Y-5Y Underperforms)" if d_curvature > 0 else "Belly Richening (Wings Underperform)"
+
+
+def entry_costs(trade: Dict[str, Any]) -> Tuple[float, float]:
+    """Fees ($1.50 per contract) and half-tick slippage at each contract's own tick value, as in the backtest engine."""
+    lots = {sym: abs(trade.get(f"n_{sym.lower()}", 0)) for sym in ("ZT", "ZF", "ZN")}
+    fees = 1.50 * sum(lots.values())
+    slippage = sum(0.5 * TREASURY_FUTURES_SPECS[sym].tick_value * n for sym, n in lots.items())
+    return fees, slippage
 
 
 def render_explorer():
@@ -234,14 +263,8 @@ def render_explorer():
     col_left, col_right = st.columns([1.35, 1.0])
 
     # Date alignment for yields
-    dt_curr = selected_date
-    if dt_curr not in yield_df.index:
-        prev_dates = yield_df.index[yield_df.index <= dt_curr]
-        dt_curr = prev_dates[-1] if len(prev_dates) > 0 else yield_df.index[0]
-        
+    dt_prev, dt_curr = closes_around_event(yield_df, selected_date)
     curr_idx = yield_df.index.get_loc(dt_curr)
-    prev_idx = max(0, curr_idx - 1)
-    dt_prev = yield_df.index[prev_idx]
 
     y_prev = yield_df.loc[dt_prev, TENOR_COLS].values
     y_curr = yield_df.loc[dt_curr, TENOR_COLS].values
@@ -306,12 +329,7 @@ def render_explorer():
             st.metric("Δ Curvature (C)", f"{dC:+.1f} bp")
 
         # Interpretation badge
-        if abs(dS) > abs(dC):
-            shape_desc = "Bear Flattening (Short End Surges)" if dS < 0 else "Bull Steepening (Short End Plunges)"
-        else:
-            shape_desc = "Belly Cheapening (2Y-5Y Underperforms)" if dC > 0 else "Belly Richening (Wings Underperform)"
-            
-        st.info(f"**Term Structure Diagnosis**: **{shape_desc}**. Consistent with empirical event-study impulse response.")
+        st.info(f"**Term Structure Diagnosis**: **{describe_curve_move(dL, dS, dC)}**.")
 
         # 4. STEP 4: RELATIVE-VALUE POSITIONING & SIGN VERIFICATION
         st.markdown('<div class="step-banner">STEP 4: SYSTEMATIC RELATIVE-VALUE ALLOCATION</div>', unsafe_allow_html=True)
@@ -345,9 +363,7 @@ def render_explorer():
         
         tab_causal, tab_retrospective = st.tabs(["Causal Forward Execution (t → t+1)", "Retrospective Shock Illustration (Diagnostic)"])
         
-        total_contracts = abs(trade.get("n_zt", 0)) + abs(trade.get("n_zf", 0)) + abs(trade.get("n_zn", 0))
-        entry_fee = total_contracts * 1.50
-        entry_slippage = total_contracts * 0.5 * 15.625
+        entry_fee, entry_slippage = entry_costs(trade)
         entry_trade_cost = entry_fee + entry_slippage
         cash_interest_day = (target_dv01 * 100.0) * (0.02 / 360.0)
 

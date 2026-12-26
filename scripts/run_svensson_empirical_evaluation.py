@@ -16,12 +16,8 @@ Executes:
 import json
 import logging
 from pathlib import Path
-import sys
 
-# Ensure root in path
 root_dir = Path(__file__).resolve().parent.parent
-if str(root_dir) not in sys.path:
-    sys.path.insert(0, str(root_dir))
 
 import os
 os.environ["MPLCONFIGDIR"] = str(root_dir / ".cache" / "matplotlib")
@@ -34,11 +30,11 @@ import numpy as np
 import pandas as pd
 import statsmodels.api as sm
 
-from src.curve.nelson_siegel import StaticNelsonSiegel, nelson_siegel_loadings
-from src.curve.svensson import SvenssonCurve, svensson_loadings, compute_aic_bic
-from src.strategy.signals import compute_dns_factor_signals, compute_svensson_factor_signals, compute_macro_surprise_signals
-from src.strategy.portfolio import compute_continuous_positions
-from src.strategy.backtest import RelativeValueBacktestEngine, CostModelV1Config
+from macrorates.curve.nelson_siegel import StaticNelsonSiegel, nelson_siegel_loadings
+from macrorates.curve.svensson import SvenssonCurve, svensson_loadings, compute_aic_bic
+from macrorates.strategy.signals import compute_dns_factor_signals, compute_svensson_factor_signals, compute_macro_surprise_signals
+from macrorates.strategy.portfolio import compute_continuous_positions
+from macrorates.strategy.backtest import RelativeValueBacktestEngine, CostModelV1Config
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -103,15 +99,11 @@ def run_evaluation():
         sv_fit = sv_model.fit_cross_section(y_valid, m_valid, optimize_lambdas=True, compute_loocv=True)
         sv_loocvs.append(sv_fit.loocv_rmse)
 
-        ns_fit = ns_model.fit_cross_section(y_valid, m_valid, optimize_lambda=True)
         sq_errs_ns = []
         for i in range(len(y_valid)):
-            m_tr = np.delete(m_valid, i)
-            y_tr = np.delete(y_valid, i)
-            X_tr = nelson_siegel_loadings(m_tr, ns_fit.lambda_param)
-            b_ns, _, _, _ = np.linalg.lstsq(X_tr, y_tr, rcond=None)
-            X_val = nelson_siegel_loadings(np.array([m_valid[i]]), ns_fit.lambda_param)
-            y_pred = float(np.squeeze(X_val @ b_ns))
+            # lambda is re-estimated without the held-out tenor
+            fold = ns_model.fit_cross_section(np.delete(y_valid, i), np.delete(m_valid, i), optimize_lambda=True)
+            y_pred = ns_model.predict(m_valid[[i]], fold.level, fold.slope, fold.curvature, fold.lambda_param)[0]
             sq_errs_ns.append((y_valid[i] - y_pred) ** 2)
         ns_loocvs.append(float(np.sqrt(np.mean(sq_errs_ns))))
 
@@ -456,8 +448,11 @@ def run_evaluation():
             "sv_mean_bic": round(float(sv_panel["sv_bic"].mean()), 2),
             "ns_loocv_rmse_bp": round(mean_ns_loocv_bp, 2),
             "sv_loocv_rmse_bp": round(mean_sv_loocv_bp, 2),
-            "bic_verdict": "Nelson-Siegel favored by BIC penalty (-56.00 vs -57.26; penalty narrows delta)",
-            "loocv_verdict": "Svensson achieves modest out-of-sample gain (8.59 bp vs 8.89 bp), driven by isolated kink dates",
+            "ns_loocv_median_bp": round(float(np.median(ns_loocvs)) * 100.0, 2),
+            "sv_loocv_median_bp": round(float(np.median(sv_loocvs)) * 100.0, 2),
+            "sv_loocv_better_share_pct": round(float(np.mean(np.array(sv_loocvs) < np.array(ns_loocvs))) * 100.0, 1),
+            "bic_verdict": f"{'Svensson' if sv_panel['sv_bic'].mean() < ns_panel['ns_bic'].mean() else 'Nelson-Siegel'} has the lower (better) mean BIC",
+            "loocv_verdict": f"{'Svensson' if mean_sv_loocv_bp < mean_ns_loocv_bp else 'Nelson-Siegel'} predicts a held-out tenor better on average",
         },
         "per_tenor_metrics": per_tenor_metrics,
         "two_hump_case_studies": case_fits,
@@ -503,18 +498,33 @@ def run_evaluation():
         json.dump(scorecard, f, indent=2)
     print(f"Saved: {scorecard_path}")
 
-    # Step 9: Save Written Verdict
-    verdict_text = """# Final Empirical Verdict: Does Svensson Earn a Permanent Spot in the Pipeline?
+    # Step 9: Save Written Verdict (every number is read from the scorecard above)
+    fit = scorecard["overall_fit"]
+    rv = scorecard["rv_backtest_comparison"]
+    keep_ns = fit["ns_loocv_rmse_bp"] <= fit["sv_loocv_rmse_bp"]
+    second_curv = ", ".join(
+        f"{ind} t = {reg['SV_Fix_Curv2']['t_stat']:.2f}" for ind, reg in macro_scorecard.items()
+    )
+    cases = "; ".join(f"{c['date']}: {c['ns_rmse_bp']:.2f} to {c['sv_rmse_bp']:.2f} bp" for c in case_fits.values())
+    verdict_text = f"""# Does Svensson Earn a Place in the Core Pipeline?
 
-**Verdict: No. The Svensson 4-factor model does not earn a permanent spot in the core systematic trading pipeline and should remain a specialized diagnostic tool for extreme two-humped curve regimes.**
+**Verdict: {'No. It fits the curve it is shown better, but predicts a tenor it has not seen worse, so Nelson-Siegel stays the core model.' if keep_ns else 'Yes on leave-one-out error: it also predicts held-out tenors better than Nelson-Siegel.'}**
 
-While the 4-factor Svensson extension modestly reduces cross-sectional fitting error across the 2000–2026 sample (in-sample RMSE decreases from **5.84 bp** to **4.23 bp**, with noticeable 3–5 bp improvements on rare two-humped inversion days such as August 2019 and June 2023), it **fails to justify its mathematical complexity on both information-theoretic and downstream economic criteria**:
-1. **Model Complexity Penalties & Marginal Generalization**: Under the Bayesian Information Criterion (BIC), the two extra parameters ($\Delta k = +2$) impose an aggressive penalty that almost entirely wipes out the log-likelihood gain ($\text{BIC}_{\text{NS}} = -56.00$ vs. $\text{BIC}_{\text{SV}} = -57.26$). Out-of-sample Leave-One-Out Cross-Validation (LOOCV) shows only an incremental 0.30 bp reduction in forecast error (**8.59 bp** vs. **8.89 bp**), indicating that the second hump overfits noise on ordinary trading days.
-2. **Extreme Econometric Collinearity**: When decay parameters $\lambda_1$ and $\lambda_2$ are re-optimized dynamically, the two curvature regressors become collinear ($\rho > 0.85$), causing factor variances to explode ($\beta_2$ and $\beta_3$ swing by hundreds of basis points with offsetting signs). Only by artificially freezing $\lambda_1$ and $\lambda_2$ can factor identification be salvaged.
-3. **Macro Irrelevance of the Second Curvature Factor**: Across 20+ years of high-frequency announcement surprises (CPI, Nonfarm Payrolls, FOMC decisions), the second curvature factor ($\Delta\beta_3$) produces **no uniquely significant macroeconomic response** ($t$-stats remain subdued, $p > 0.15$). Macro news propagates almost entirely through the primary slope ($\beta_1$) and primary intermediate belly curvature ($\beta_2$).
-4. **Degraded Downstream Trading Performance**: In systematic relative-value execution under the V1 cost model, Svensson-derived butterfly signals yield a lower Sharpe ratio (**0.342** vs. **0.378** for Nelson-Siegel) and higher transaction friction due to erratic factor hopping between the two curvature humps.
+Sample: {scorecard['sample_period']}. Both models refit their decay parameters every day.
 
-Consequently, standard Dynamic Nelson-Siegel (DNS) remains the superior, parsimonious foundation for macroeconomic term-structure transmission and systematic Treasury relative value.
+| Criterion | Nelson-Siegel | Svensson | Better |
+| :--- | :---: | :---: | :--- |
+| In-sample RMSE, mean of days | {fit['ns_in_sample_rmse_bp']:.2f} bp | {fit['sv_in_sample_rmse_bp']:.2f} bp | Svensson (it contains Nelson-Siegel) |
+| Mean BIC (lower is better) | {fit['ns_mean_bic']:.2f} | {fit['sv_mean_bic']:.2f} | {fit['bic_verdict'].split(' has')[0]} |
+| Leave-one-out RMSE, mean | {fit['ns_loocv_rmse_bp']:.2f} bp | {fit['sv_loocv_rmse_bp']:.2f} bp | {fit['loocv_verdict'].split(' predicts')[0]} |
+| Leave-one-out RMSE, median | {fit['ns_loocv_median_bp']:.2f} bp | {fit['sv_loocv_median_bp']:.2f} bp | Svensson better on {fit['sv_loocv_better_share_pct']:.0f}% of dates |
+| 2s10s backtest Sharpe | {rv['2s10s_spread']['nelson_siegel']['sharpe']:.2f} | {rv['2s10s_spread']['svensson']['sharpe']:.2f} | see note |
+| 2s5s10s backtest Sharpe | {rv['2s5s10s_butterfly']['nelson_siegel']['sharpe']:.2f} | {rv['2s5s10s_butterfly']['svensson']['sharpe']:.2f} | see note |
+
+- **Leave-one-out** is computed on every tenth day. The decay parameters are re-estimated without the held-out tenor; the largest Svensson misses are at the ends of the curve, where it extrapolates.
+- **Two-humped days** (Nelson-Siegel to Svensson fit): {cases}.
+- **Second curvature factor on release days** (fixed decay parameters, HAC): {second_curv}.
+- **Backtest note**: synthetic CMT proxy with same-close fills and full-sample inputs, before interest on cash. It is not evidence for either curve model.
 """
     verdict_path = root_dir / "reports" / "svensson_verdict.md"
     with open(verdict_path, "w") as f:

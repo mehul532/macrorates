@@ -9,14 +9,13 @@ Figures generated:
 """
 
 import logging
-import shutil
 from pathlib import Path
 
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
-from src.futures.intraday_response import (
+from macrorates.futures.intraday_response import (
     CURATED_HIGH_PROFILE_EVENTS,
     FrontloadingVsDriftAnalyzer,
     HighProfileEventRegistry,
@@ -31,7 +30,6 @@ logger = logging.getLogger("generate_intraday_figures")
 
 FIGURES_DIR = Path("reports/figures")
 FIGURES_DIR.mkdir(parents=True, exist_ok=True)
-ARTIFACT_DIR = Path("/Users/Patron/.gemini/antigravity/brain/ee02f46c-fd5a-4ed8-84fa-d563ee75ce97")
 
 
 def set_plot_style():
@@ -112,10 +110,7 @@ def generate_event_windows_figure(summaries):
     out_path = FIGURES_DIR / "intraday_event_windows.png"
     plt.savefig(out_path, dpi=300, bbox_inches="tight")
     plt.close()
-
-    # Copy to artifact dir
-    shutil.copy(out_path, ARTIFACT_DIR / "intraday_event_windows.png")
-    logger.info("Saved %s and copied to artifact directory.", out_path)
+    logger.info("Saved %s.", out_path)
 
 
 def generate_volatility_decay_figure(summaries):
@@ -198,10 +193,7 @@ def generate_volatility_decay_figure(summaries):
     out_path = FIGURES_DIR / "intraday_volatility_decay.png"
     plt.savefig(out_path, dpi=300, bbox_inches="tight")
     plt.close()
-
-    # Copy to artifact dir
-    shutil.copy(out_path, ARTIFACT_DIR / "intraday_volatility_decay.png")
-    logger.info("Saved %s and copied to artifact directory.", out_path)
+    logger.info("Saved %s.", out_path)
 
 
 def generate_intraday_vs_daily_irf_figure(unified_irf_df):
@@ -278,10 +270,7 @@ def generate_intraday_vs_daily_irf_figure(unified_irf_df):
     out_path = FIGURES_DIR / "intraday_vs_daily_irf.png"
     plt.savefig(out_path, dpi=300, bbox_inches="tight")
     plt.close()
-
-    # Copy to artifact dir
-    shutil.copy(out_path, ARTIFACT_DIR / "intraday_vs_daily_irf.png")
-    logger.info("Saved %s and copied to artifact directory.", out_path)
+    logger.info("Saved %s.", out_path)
 
 
 def main():

@@ -6,30 +6,31 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from src.strategy.signals import (
+from macrorates.strategy.signals import (
     compute_slope_zscore_signals,
     compute_dns_factor_signals,
     compute_macro_surprise_signals,
     generate_all_signals,
 )
-from src.strategy.portfolio import (
+from macrorates.strategy.portfolio import (
+    DEFAULT_FUTURES_DV01,
     allocate_2s10s_spread,
     allocate_2s5s10s_butterfly,
     allocate_outright_duration_trade,
     compute_continuous_positions,
 )
-from src.strategy.etf_prototype import (
+from macrorates.strategy.etf_prototype import (
     ETF_SPECS,
     ENGINEERING_VALIDATION_TAG,
     generate_synthetic_etf_panel,
     allocate_etf_2s10s_spread,
     allocate_etf_2s5s10s_butterfly,
 )
-from src.strategy.backtest import (
+from macrorates.strategy.backtest import (
     CostModelV1Config,
     RelativeValueBacktestEngine,
 )
-from src.strategy.strategy import (
+from macrorates.strategy.strategy import (
     SystematicRelativeValuePipeline,
 )
 
@@ -50,6 +51,19 @@ def test_spread_allocation_dv01_neutrality():
                 assert alloc["direction"] == "flattener"
                 assert alloc["n_zt"] < 0
                 assert alloc["n_zn"] > 0
+
+
+@pytest.mark.parametrize("signal", [0.0002, 0.01, 0.03, 0.05, 0.1, 0.15, 0.3, -0.5, 1.0])
+def test_spread_size_follows_the_signal(signal):
+    """Leg DV01 must track target_dv01 * |signal|; trades too small to hedge stay flat."""
+    wanted = 10_000.0 * abs(signal)
+    alloc = allocate_2s10s_spread(signal=signal, target_dv01=10_000.0)
+    leg_dv01 = abs(alloc["n_zt"]) * DEFAULT_FUTURES_DV01["ZT"]
+    if wanted < 300.0:
+        assert alloc["n_zt"] == alloc["n_zn"] == 0
+    else:
+        assert leg_dv01 == pytest.approx(wanted, rel=0.16)
+        assert alloc["residual_pct_of_leg"] < 5.0
 
 
 def test_butterfly_allocation_dv01_neutrality_and_wings():

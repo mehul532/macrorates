@@ -6,6 +6,8 @@
 
 ---
 
+> **Read this first.** The Day 5 to Day 20 result is not a real-time result. The nowcast surprises come from Kalman-*smoothed* factors with loadings estimated on the whole sample, so every month uses later data, and each month is dated on its first day, weeks before its data came out (April 2020 is dated 2020-04-01; its payrolls were released on 2020-05-08). The slope and curvature announcement *t*-statistics in Table 1 also do not reproduce from the committed panel: slope gives NFP -3.92 and FOMC +1.07, curvature gives CPI 3.27 and NFP 0.80. Treat this page as descriptive until it is recomputed from factors estimated on past data only and dated at release.
+
 ## 1. Executive Verdict & Core Finding
 
 > **Core Empirical Question**: *Does the broad macroeconomic nowcast factor explain Treasury yield curve moves beyond the discrete individual-release surprises (CPI, NFP, FOMC) already modeled?*

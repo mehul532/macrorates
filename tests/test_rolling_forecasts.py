@@ -14,21 +14,21 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from src.curve.canonical import (
+from macrorates.curve.canonical import (
     CANONICAL_TENORS,
     CORE_BENCHMARK_TENORS,
     get_canonical_maturities,
     compute_observable_spreads,
 )
-from src.curve.nelson_siegel import NelsonSiegelAR1Forecaster, nelson_siegel_loadings
-from src.curve.pca import PCAVARForecaster
-from src.state_space.state_space import (
+from macrorates.curve.nelson_siegel import NelsonSiegelAR1Forecaster, nelson_siegel_loadings
+from macrorates.curve.pca import PCAVARForecaster
+from macrorates.state_space.state_space import (
     KalmanFilterSmoother,
     estimate_and_filter_state_space,
     evaluate_ols_vs_kalman,
 )
-from src.backtest.contracts import ForecastStatus
-from src.backtest.walk_forward import WalkForwardConfig, WalkForwardHarness
+from macrorates.backtest.contracts import ForecastStatus
+from macrorates.backtest.walk_forward import WalkForwardConfig, WalkForwardHarness
 
 
 def test_canonical_tenor_mapping():

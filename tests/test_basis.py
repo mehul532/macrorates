@@ -8,7 +8,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from src.futures.basis import (
+from macrorates.futures.basis import (
     BasisResult,
     RepoRatesIngestor,
     CostOfCarryModel,
@@ -163,3 +163,34 @@ def test_september_2019_repo_crisis_behavior():
     ep_metrics = analyzer.extract_stress_episode_metrics(df_basis, "sep_2019_repo_crisis")
     assert ep_metrics["peak_repo_rate_pct"] == 5.25
     assert ep_metrics["peak_basis_gap_bp"] < -200.0  # deeply negative spread
+
+
+def test_repo_rate_download_verifies_the_server_certificate(monkeypatch):
+    """The New York Fed request must not switch TLS checks off."""
+    import ssl
+    import urllib.request
+
+    contexts = []
+
+    def offline(request, context=None, timeout=None):
+        contexts.append(context)
+        raise OSError("offline")
+
+    monkeypatch.setattr(urllib.request, "urlopen", offline)
+    with pytest.raises(OSError):
+        RepoRatesIngestor().fetch_nyfed_rates()
+    assert contexts
+    assert all(c is None or (c.verify_mode == ssl.CERT_REQUIRED and c.check_hostname) for c in contexts)
+
+
+def test_coupon_paid_before_delivery_is_counted():
+    """Leaving out a coupon would overstate the fair futures price by about half the coupon."""
+    dates = dict(settlement_date="2024-04-15", delivery_date="2024-06-20", maturity_date="2034-05-15")
+    assert CostOfCarryModel.coupons_between(coupon=0.04, **dates) == pytest.approx(2.0)
+    assert CostOfCarryModel.coupons_between(coupon=0.04, **{**dates, "delivery_date": "2024-05-14"}) == 0.0
+
+    terms = dict(clean_price=98.5, coupon=0.04, conversion_factor=0.825, repo_rate=0.053, **dates)
+    counted = CostOfCarryModel.evaluate_basis(**terms)
+    left_out = CostOfCarryModel.evaluate_basis(interim_coupons=0.0, **terms)
+    assert counted.coupon_income == pytest.approx(2.0)
+    assert left_out.theoretical_futures_price - counted.theoretical_futures_price == pytest.approx(2.0 / 0.825)

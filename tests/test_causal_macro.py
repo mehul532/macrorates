@@ -16,12 +16,12 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from src.macro.macro_surprises import (
+from macrorates.macro.macro_surprises import (
     SurpriseEngine,
     CausalMacroResponseEstimator,
     MacroResponseFoldEstimate,
 )
-from src.strategy.signals import compute_macro_surprise_signals
+from macrorates.strategy.signals import compute_macro_surprise_signals
 
 
 def test_appending_future_release_cannot_alter_past_surprises():

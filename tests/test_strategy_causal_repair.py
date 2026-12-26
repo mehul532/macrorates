@@ -15,20 +15,20 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from src.strategy.backtest import (
+from macrorates.strategy.backtest import (
     SyntheticDV01Backtest,
     CostModelV1Config,
     TradeLedger,
     compute_proxy_roll_dates,
 )
-from src.strategy.portfolio import (
+from macrorates.strategy.portfolio import (
     allocate_2s10s_spread,
     allocate_2s5s10s_butterfly,
     compute_continuous_positions,
     DEFAULT_FUTURES_DV01,
 )
-from src.strategy.signals import map_curve_forecast_to_spread_signal
-from src.futures.futures_analytics import TREASURY_FUTURES_SPECS
+from macrorates.strategy.signals import map_curve_forecast_to_spread_signal
+from macrorates.futures.futures_analytics import TREASURY_FUTURES_SPECS
 
 
 def _make_daily_dates(start: str = "2023-01-03", n_days: int = 260) -> pd.DatetimeIndex:
@@ -238,6 +238,26 @@ def test_hand_worked_spread_and_fly_profit_mechanisms():
     res_sfly = engine.run_strategy("ShortFly", pos_df_short_fly, y_fly_rich)
     day1_gross_sfly = res_sfly.pnl_components.loc[dates[1], "gross_pnl"]
     assert day1_gross_sfly > 0.0
+
+
+def test_yield_move_over_a_market_holiday_reaches_pnl():
+    """
+    The yield panel keeps holidays as empty rows. A constant position must earn exactly
+    -DV01 times the total yield change, including the change over the holiday.
+    """
+    dates = pd.date_range("2024-07-01", periods=5, freq="B")  # 4 July is closed
+    yield_df = pd.DataFrame({
+        "DGS2": [4.70, 4.72, np.nan, 4.60, 4.63],
+        "DGS10": [4.40, 4.43, np.nan, 4.28, 4.30],
+        "DGS3MO": [5.4, 5.4, np.nan, 5.4, 5.4],
+    }, index=dates)
+    open_days = dates.delete(2)
+    positions = pd.DataFrame({"n_zt": 10, "n_zn": -5}, index=open_days)
+
+    res = SyntheticDV01Backtest().run_strategy("Holiday", positions, yield_df)
+
+    expected = -10 * DEFAULT_FUTURES_DV01["ZT"] * -7.0 + 5 * DEFAULT_FUTURES_DV01["ZN"] * -10.0
+    assert res.metrics["total_gross_pnl_usd"] == pytest.approx(expected, abs=0.01)
 
 
 def test_forecast_spread_signal_mapping_directions():

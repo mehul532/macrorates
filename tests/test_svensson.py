@@ -7,8 +7,10 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from src.curve.svensson import SvenssonCurve, svensson_loadings, compute_aic_bic
-from src.strategy.signals import compute_svensson_factor_signals
+from macrorates.curve.canonical import CANONICAL_TENORS
+from macrorates.curve.nelson_siegel import StaticNelsonSiegel
+from macrorates.curve.svensson import SvenssonCurve, svensson_loadings, compute_aic_bic
+from macrorates.strategy.signals import compute_svensson_factor_signals
 
 
 @pytest.fixture
@@ -66,6 +68,29 @@ def test_aic_bic_computation_and_loocv(sample_maturities):
     assert fit.loocv_rmse > 0.0
     # Out-of-sample LOOCV error should be greater than or equal to in-sample RMSE
     assert fit.loocv_rmse >= fit.rmse * 0.8
+
+
+def test_svensson_never_fits_worse_than_the_model_it_contains():
+    """Nelson-Siegel is Svensson with beta3 = 0, so a worse Svensson fit means the optimiser stopped early."""
+    df = pd.read_parquet("data/processed/yield_panel.parquet")
+    df = df[df["date"] >= "2006-02-09"].dropna().iloc[::50]
+    ns = StaticNelsonSiegel().fit_panel(df, CANONICAL_TENORS, optimize_lambda=True)
+    sv = SvenssonCurve().fit_panel(df, CANONICAL_TENORS)
+    assert len(ns) == len(sv) > 100
+    assert (sv["sv_rmse"].values <= ns["rmse"].values + 1e-6).all()
+
+
+def test_loocv_chooses_decay_parameters_without_the_held_out_tenor(sample_maturities):
+    """The leave-one-out error must equal the one obtained by refitting everything on each reduced curve."""
+    y = np.array([5.30, 5.50, 5.44, 5.11, 4.33, 3.98, 3.70, 3.66, 3.61, 3.98, 3.84])
+    sv = SvenssonCurve()
+    errors = []
+    for i in range(len(y)):
+        fit = sv.fit_cross_section(np.delete(y, i), np.delete(sample_maturities, i))
+        curve = svensson_loadings(sample_maturities[[i]], fit.lambda1, fit.lambda2, is_scale=True)
+        errors.append(y[i] - (curve @ [fit.beta0, fit.beta1, fit.beta2, fit.beta3])[0])
+    loocv = sv.fit_cross_section(y, sample_maturities, compute_loocv=True).loocv_rmse
+    assert loocv == pytest.approx(np.sqrt(np.mean(np.square(errors))), rel=1e-6)
 
 
 def test_svensson_panel_fit_execution():

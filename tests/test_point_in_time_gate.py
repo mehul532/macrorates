@@ -9,8 +9,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from src.backtest.contracts import ForecastLedger, ForecastStatus
-from src.backtest.evaluation_gate import (
+from macrorates.backtest.contracts import ForecastLedger, ForecastStatus
+from macrorates.backtest.evaluation_gate import (
     EvaluationTier,
     FoldAsOfManifest,
     FoldEventCoverage,
@@ -22,12 +22,12 @@ from src.backtest.evaluation_gate import (
     RunManifest,
     YieldObservationTrace,
 )
-from src.backtest.walk_forward import (
+from macrorates.backtest.walk_forward import (
     WalkForwardConfig,
     WalkForwardHarness,
 )
-from src.macro.macro_surprises import SurpriseEngine
-from src.model.ml_baseline import (
+from macrorates.macro.macro_surprises import SurpriseEngine
+from macrorates.model.ml_baseline import (
     FactorFeatureEngineer,
     GBMForecasterConfig,
     GradientBoostedFactorForecaster,
@@ -250,8 +250,12 @@ def test_after_close_announcement_and_simultaneous_offsetting():
     mat_cols = ["DGS1", "DGS2", "DGS3", "DGS5", "DGS7", "DGS10", "DGS20", "DGS30"]
     y_data = np.full((30, len(mat_cols)), 4.0)
     df_y = pd.DataFrame(y_data, index=dates, columns=mat_cols)
+    # Surprises alternate in sign and the curve steepens by 5 bp the day after a positive one
+    surprises = [1.0 if i % 2 == 0 else -1.0 for i in range(10)]
+    steeper = 0.05 * np.r_[0.0, np.cumsum(surprises), np.full(19, 0.0)]
+    df_y["DGS10"] += steeper
     df_f = pd.DataFrame(
-        {"kf_level": [4.0]*30, "kf_slope": [-0.5]*30, "kf_curvature": [0.2]*30},
+        {"kf_level": [4.0]*30, "kf_slope": -0.5 - steeper, "kf_curvature": [0.2]*30},
         index=dates,
     )
 
@@ -263,7 +267,7 @@ def test_after_close_announcement_and_simultaneous_offsetting():
             "release_timestamp": f"{dates[i].date()} 08:30:00",
             "actual": 3.0 + 0.1 * i,
             "forecast": 3.0,
-            "surprise_ann": 1.0,
+            "surprise_ann": surprises[i],
         }
         for i in range(10)
     ]
@@ -295,7 +299,7 @@ def test_after_close_announcement_and_simultaneous_offsetting():
             "release_timestamp": f"{dates[i].date()} 08:30:00",
             "actual": 3.0 + 0.1 * i,
             "forecast": 3.0,
-            "surprise_ann": 1.0,
+            "surprise_ann": surprises[i],
         }
         for i in range(10)
     ]
@@ -309,7 +313,10 @@ def test_after_close_announcement_and_simultaneous_offsetting():
     impulses = ledger_df[ledger_df["target_type"] == "macro_event_impulse"]
 
     # When both indicators have fitted coefficients, both active impulses are recorded
-    assert len(impulses) >= 0
+    assert len(impulses) == 2
+    values = impulses["forecast"].astype(float)
+    assert (values != 0.0).all()
+    assert values.sum() == pytest.approx(0.0, abs=1e-9)
 
 
 def test_gate_verdict_not_evaluable_on_development_evidence():
@@ -326,9 +333,13 @@ def test_gate_verdict_not_evaluable_on_development_evidence():
     factor_df = pd.read_parquet("data/processed/factor_panel.parquet").iloc[-850:]
     macro_df = pd.read_parquet("data/processed/macro_surprises.parquet")
 
+    committed_manifest = Path("reports/point_in_time_manifest.json").read_bytes()
     cfg = WalkForwardConfig(train_window_days=756, refit_frequency_days=42)
     harness = WalkForwardHarness(yield_df, factor_df, macro_df, config=cfg)
     eval_res = harness.run_walk_forward_evaluation(strategy_type="2s10s", max_folds=2)
+
+    # Evaluating (and therefore testing) must not overwrite the manifest of the published run
+    assert Path("reports/point_in_time_manifest.json").read_bytes() == committed_manifest
 
     meta = eval_res["run_metadata"]
     assert "point_in_time_gate" in meta
@@ -354,8 +365,40 @@ def test_gate_verdict_not_evaluable_on_development_evidence():
         manifest_data = json.load(f)
     assert manifest_data["gate_verdict"] == "NOT_EVALUABLE"
     assert manifest_data["evaluation_tier"] == "DEVELOPMENT_EVIDENCE"
-    assert manifest_data["manifest_sha256"] != ""
-    assert len(manifest_data["fold_manifests"]) == 2
+    # ... and be the manifest of the run the verdict describes
+    verdict = Path("reports/ml_baseline_verdict.md").read_text(encoding="utf-8")
+    assert f"(Folds: {len(manifest_data['fold_manifests'])})" in verdict
+    assert f"`{manifest_data['manifest_sha256'][:16]}`" in verdict
+
+
+@pytest.mark.parametrize(
+    "days, releases, active_days, vintages, passes",
+    [
+        (252, 20, 10, True, True),
+        (251, 20, 10, True, False),
+        (252, 19, 10, True, False),
+        (252, 20, 9, True, False),
+        (252, 20, 10, False, False),
+        (210, 46, 10, False, False),
+    ],
+)
+def test_gate_enforces_every_predeclared_minimum(days, releases, active_days, vintages, passes):
+    """The gate may only pass when each minimum it declares is met, not merely when the sample is non-empty."""
+    coverage = pd.DataFrame([{
+        "Independent Releases": releases,
+        "Active Event Days": active_days,
+        "Nonzero Overlay Days": active_days,
+    }])
+    gate = PointInTimeEvaluationGate.evaluate_holdout_readiness(
+        fold_coverage_df=coverage,
+        total_test_events=releases,
+        total_eval_days=days,
+        macro_coverage_end="2026-04-10",
+        **({"consensus_vintages_verified": True} if vintages else {}),
+    )
+    assert (gate["gate_verdict"] == GateVerdict.EVALUABLE_PASS.value) is passes
+    assert gate["is_evaluable"] is passes
+    assert bool(gate["missing_data_reasons"]) is not passes
 
 
 def test_forecast_accuracy_vs_trading_separation_and_copied_dns():

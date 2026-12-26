@@ -34,19 +34,19 @@
       "Two-Step OLS": "12.87 bps",
       "Kalman Filtered": "15.3 bps",
       "Random Walk": "5.32 bps",
-      "Winner / Note": "Random Walk benchmark is near parity with 1-day forecasts"
+      "Winner / Note": "Random Walk has the lowest RMSE"
     },
     "5-Day Ahead Forecast RMSE": {
       "Two-Step OLS": "16.14 bps",
       "Kalman Filtered": "18.16 bps",
       "Random Walk": "11.49 bps",
-      "Winner / Note": "Random Walk remains a highly competitive baseline"
+      "Winner / Note": "Random Walk has the lowest RMSE"
     },
     "21-Day (1-Mo) Ahead Forecast RMSE": {
       "Two-Step OLS": "25.58 bps",
       "Kalman Filtered": "27.61 bps",
       "Random Walk": "23.96 bps",
-      "Winner / Note": "State-space mean reversion begins to exhibit value over longer horizons"
+      "Winner / Note": "Random Walk has the lowest RMSE"
     }
   },
   "mean_ols_rmse_bp": 10.495455902786627,
@@ -108,5 +108,6 @@
       "kalman_filter_rmse_bp": 27.61,
       "kalman_vs_rw_gain_bp": -3.65
     }
-  }
+  },
+  "provenance": "PSEUDO_OOS_FULL_SAMPLE (Parameters fit on entire panel)"
 }

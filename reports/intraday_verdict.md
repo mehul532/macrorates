@@ -73,7 +73,7 @@ The pipeline implements Jordà (2005) local projections with Newey-West HAC cova
 $$\Delta y_{i, t_0+h} = \alpha_h + \beta_h \cdot S_{\text{ann}, i} + \Gamma_h \mathbf{X}_{i, t_0-1\text{m}} + \varepsilon_{i, h}$$
 
 ### Table 3: Local Projection Demonstration Across Intraday and Daily Horizons
-*Target Variable*: ZN 10-Year Implied Yield Change ($\text{bp}$). Regressor: Standardized Announcement Surprise ($S_{\text{ann}}$).
+*Target Variable*: ZN 10-year implied yield change ($\text{bp}$) in the intraday rows; change in the static Nelson-Siegel **level factor** in the daily rows (the 10-year yield itself moved $+1.97$ bp on Day 0, $t = 3.36$). Regressor: Standardized Announcement Surprise ($S_{\text{ann}}$).
 
 | Scale | Horizon Label | $\beta_h$ ($\text{bp} / \sigma$) | HAC SE ($\text{bp}$) | $t$-statistic | $p$-value | $95\%$ Confidence Interval | $R^2$ | Regime / Data Source |
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :--- |

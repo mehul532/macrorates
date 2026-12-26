@@ -4,10 +4,12 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from src.macro.macro_surprises import (
+from macrorates.macro.macro_surprises import (
+    PANEL_PATH,
     MacroEventHarmonizer,
     MacroRegressionEngine,
     SurpriseEngine,
+    releases_from_panel,
 )
 
 
@@ -152,3 +154,22 @@ def test_local_projections_lagged_controls():
     assert all(lp_res["hac_se"] > 0)
     assert all(lp_res["ci_95_lower"] < lp_res["ci_95_upper"])
     assert all(lp_res["n_obs"] > 0)
+
+
+def test_committed_panel_is_what_the_code_computes():
+    """The published surprises can be rebuilt from the releases saved next to them."""
+    committed = pd.read_parquet(PANEL_PATH)
+    rebuilt, metadata = SurpriseEngine().build_unified_surprises_panel(releases_from_panel(committed))
+    pd.testing.assert_frame_equal(rebuilt, committed, rtol=1e-9)
+    assert metadata.missingness["CPI"]["sigma_ann"] == pytest.approx(0.1311)
+
+
+def test_first_release_has_no_point_in_time_scale():
+    """A first surprise of -88 thousand jobs is not an 88-sigma event: there is no scale yet."""
+    releases = releases_from_panel(pd.read_parquet(PANEL_PATH))["NFP"].reset_index(drop=True)
+    raw, scaled, _ = SurpriseEngine.compute_announcement_surprise(releases)
+    first, second = raw.dropna().index[:2]
+    assert raw[first] == -88.0
+    assert np.isnan(scaled[first])
+    assert scaled[second] == pytest.approx(raw[second] / 88.0)
+

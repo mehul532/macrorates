@@ -11,7 +11,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from src.data.gap_detector import GapDetector, is_us_bond_market_holiday
+from macrorates.data.gap_detector import GapDetector, is_us_bond_market_holiday
 
 
 def generate_synthetic_clean_panel() -> pd.DataFrame:
